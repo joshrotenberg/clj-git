@@ -8,6 +8,7 @@
     "fatal: detected dubious ownership in repository at '/x'" :unsafe-repository
     "fatal: Unable to create '/x/.git/index.lock': File exists." :locked
     "fatal: ambiguous argument 'x': unknown revision or path not in the working tree." :unknown-revision
+    "fatal: this operation must be run in a work tree" :no-work-tree
     "fatal: something else" :command-failed
     "" :command-failed))
 

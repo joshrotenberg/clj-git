@@ -8,7 +8,8 @@
   - `:env` map of environment variables to add
   - `:program` git executable (default: \"git\")
   - `:timeout-ms` stop git after this long (default: no limit)"
-  (:require [clj-git.impl.error :as error]
+  (:require [clj-git.impl.args :as args]
+            [clj-git.impl.error :as error]
             [clj-git.impl.parse :as parse]
             [clj-git.impl.process :as process]
             [clj-git.schema :as schema]))
@@ -86,3 +87,33 @@
     (catch clojure.lang.ExceptionInfo e
       (when-not (= :not-a-repository (:kind (error-data e)))
         (throw e)))))
+
+(defn status
+  "Describe the branch and the changes in the work tree.
+
+  - `:paths` vector of paths to report on (default: the whole work tree)
+  - `:untracked` `:no`, `:normal` (a directory of untracked files is one entry
+    that ends in `/`) or `:all` (default: git's `status.showUntrackedFiles`
+    setting, which is `:normal` unless configured)
+  - `:ignored?` also report ignored files
+  - `:renames?` detect renames (default true)
+
+  Returns a map:
+
+  - `:branch` with `:name` (nil when detached), `:oid` (nil when unborn),
+    `:detached?`, `:unborn?`, `:upstream`, `:ahead` and `:behind`. The counts
+    are nil without an upstream or when the upstream branch is gone.
+  - `:staged` changes in the index, `:unstaged` changes in the work tree. A file
+    can be in both.
+  - `:untracked`, `:conflicted`, and with `:ignored?` also `:ignored`
+  - `:clean?` true when there are no changes, conflicts or untracked files among
+    the files reported
+
+  Each entry has `:path` and `:status`. Renamed and copied entries also have
+  `:orig-path` and `:similarity`."
+  {:malli/schema [:=> [:cat schema/StatusOptions] schema/Status]}
+  [{:keys [ignored?] :as opts}]
+  (error/check-options! :status schema/StatusOptions opts)
+  (let [result (apply git :status opts (args/status opts))]
+    (cond-> (parsed :status result (parse/status (:out result)))
+      ignored? (update :ignored vec))))

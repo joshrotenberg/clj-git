@@ -19,14 +19,27 @@ clj-git and clj-gh follow the same conventions. Change them in both.
   survive a round trip through `pr-str` and `clojure.edn/read-string`.
 - `nil` means that there is no value. A missing key means that the operation
   did not ask for it. An empty collection means that there are no items.
+- Some keys apply only to some items, such as `:orig-path` for renamed files.
+  They are present on those items only, and the docstring says so.
 - Dates are ISO 8601 strings, which keep the original offset.
 - Names are unabbreviated: `:oid` is a full object id.
 
 ## Paths
 
-Planned for the inspection operations: every path in an option or a result is
-relative to the top of the work tree, whatever `:cwd` is, and is literal. The
-output of one operation can then be the input of another.
+Every path in an option or a result is relative to the top of the work tree,
+whatever `:cwd` is. The output of one operation can then be the input of
+another. This differs from the git command, which resolves path arguments from
+the current directory. An absolute path inside the work tree also works.
+
+Paths are literal. `*` and `:` have no special meaning. An empty `:paths` is an
+error, because git would read it as no limit.
+
+## User configuration
+
+Options that are not given follow the user's git configuration where it changes
+which items are reported, such as `status.showUntrackedFiles`. Configuration
+cannot change the form of a result. Rename detection is always on unless an
+option turns it off.
 
 ## Processes
 

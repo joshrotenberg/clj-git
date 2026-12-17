@@ -35,6 +35,20 @@ Add the library from a local checkout, in `deps.edn` or `bb.edn`:
 ;; => nil
 ```
 
+```clojure
+(git/status {:cwd "/work/app"})
+;; => {:branch {:name "main" :oid "9fceb02..." :detached? false :unborn? false
+;;              :upstream "origin/main" :ahead 1 :behind 0}
+;;     :staged [{:path "src/new.clj" :status :renamed
+;;               :orig-path "src/old.clj" :similarity 100}]
+;;     :unstaged [{:path "src/new.clj" :status :modified}]
+;;     :untracked [{:path "notes.txt" :status :untracked}]
+;;     :conflicted []
+;;     :clean? false}
+```
+
+Paths are relative to the top of the work tree, in results and in options.
+
 Every operation takes one map. These options are common to all of them:
 
 | Option | Meaning | Default |

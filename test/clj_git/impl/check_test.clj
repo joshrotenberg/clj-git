@@ -14,15 +14,17 @@
           [sym @v])))
 
 (deftest reports-problems
-  (are [opts expected] (= expected (check/problems schema/ExecOptions [] opts))
-    {:args ["status"]} []
-    {} [{:path [:args] :problem :missing}]
-    {:args [] :cwdd "x"} [{:path [:cwdd] :problem :unknown-key}]
-    {:args ["a" :b]} [{:path [:args 1] :problem :invalid :expected :string}]
-    {:args "status"} [{:path [:args] :problem :invalid :expected [:vector :string]}]
-    {:args [] :timeout-ms 0} [{:path [:timeout-ms] :problem :invalid
-                               :expected [:int {:min 1}]}]
-    nil [{:path [] :problem :invalid :expected :map}]))
+  (let [schema [:map {:closed true}
+                [:args [:vector :string]]
+                [:limit {:optional true} [:int {:min 1}]]]]
+    (are [opts expected] (= expected (check/problems schema [] opts))
+      {:args ["status"]} []
+      {} [{:path [:args] :problem :missing}]
+      {:args [] :limt 1} [{:path [:limt] :problem :unknown-key}]
+      {:args ["a" :b]} [{:path [:args 1] :problem :invalid :expected :string}]
+      {:args "status"} [{:path [:args] :problem :invalid :expected [:vector :string]}]
+      {:args [] :limit 0} [{:path [:limit] :problem :invalid :expected [:int {:min 1}]}]
+      nil [{:path [] :problem :invalid :expected :map}])))
 
 (deftest problems-do-not-contain-values
   (is (not (re-find #"hunter2"

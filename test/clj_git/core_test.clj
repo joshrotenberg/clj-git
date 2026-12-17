@@ -1,25 +1,10 @@
 (ns clj-git.core-test
-  (:require [clj-git.core :as git]
+  (:require [clj-git.contract :refer [failure valid]]
+            [clj-git.core :as git]
             [clj-git.schema :as schema]
             [clj-git.test-repo :as repo :refer [with-temp-dir]]
-            [clojure.edn :as edn]
             [clojure.java.io :as io]
-            [clojure.test :refer [deftest is testing]]
-            [malli.core :as m]))
-
-(defn- failure
-  "The error data from calling `f`, checked against the error contract."
-  [f]
-  (let [data (try (f) nil (catch Exception e (git/error-data e)))]
-    (is (some? data) "expected a library error")
-    (is (m/validate schema/ErrorData data) (pr-str (m/explain schema/ErrorData data)))
-    (is (= data (edn/read-string (pr-str data))) "error data is EDN")
-    data))
-
-(defn- valid [schema value]
-  (is (m/validate schema value) (pr-str (m/explain schema value)))
-  (is (= value (edn/read-string (pr-str value))))
-  value)
+            [clojure.test :refer [deftest is testing]]))
 
 (deftest exec
   (with-temp-dir [dir]
@@ -49,6 +34,8 @@
   (with-temp-dir [dir]
     (testing "options are checked before git runs"
       (is (= :invalid-options (:kind (failure #(git/exec {:cwd dir})))))
+      (is (= :invalid-options
+             (:kind (failure #(git/exec {:cwd dir :args ["a\u0000b"]})))))
       (is (= [{:path [:cdw] :problem :unknown-key}]
              (:problems (failure #(git/repository {:cdw dir}))))))
     (testing "missing directory"

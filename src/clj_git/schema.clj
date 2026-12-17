@@ -7,13 +7,17 @@
 
 ;; Common options
 
+(def Arg
+  "Text for a process argument. It cannot contain a NUL character."
+  [:re "^[^\\x00]*$"])
+
 (def Cwd
   "A directory. Git runs here."
   [:string {:min 1}])
 
 (def Env
   "Variables added to the inherited environment."
-  [:map-of :string :string])
+  [:map-of Arg Arg])
 
 (def Program
   "Name or path of the git executable."
@@ -46,7 +50,7 @@
 
 (def ExecOptions
   (options
-   [:args [:vector :string]]
+   [:args [:vector Arg]]
    [:in {:optional true} :string]
    [:check? {:optional true} :boolean]))
 
@@ -70,6 +74,66 @@
    [:linked-worktree? :boolean]
    [:object-format [:enum :sha1 :sha256]]])
 
+;; Status
+
+(def Path
+  "A path. In an option it is literal, and either relative to the top of the
+  work tree or absolute. In a result it is relative to the top."
+  [:re "^[^\\x00]+$"])
+
+(def Paths
+  "Paths that limit an operation. An empty vector is an error, because git would
+  read it as no limit."
+  [:vector {:min 1} Path])
+
+(def StatusOptions
+  (options
+   [:untracked {:optional true} [:enum :no :normal :all]]
+   [:ignored? {:optional true} :boolean]
+   [:renames? {:optional true} :boolean]
+   [:paths {:optional true} Paths]))
+
+(def Submodule
+  [:map
+   [:new-commits? :boolean]
+   [:modified? :boolean]
+   [:untracked? :boolean]])
+
+(def Change
+  "`:orig-path` and `:similarity` are present for renamed and copied files,
+  `:submodule` for submodules."
+  [:map
+   [:path Path]
+   [:status [:enum :modified :type-changed :added :deleted :renamed :copied]]
+   [:orig-path {:optional true} Path]
+   [:similarity {:optional true} [:int {:min 0 :max 100}]]
+   [:submodule {:optional true} Submodule]])
+
+(def Conflict
+  [:map
+   [:path Path]
+   [:status [:enum :both-deleted :added-by-us :deleted-by-them :added-by-them
+             :deleted-by-us :both-added :both-modified]]
+   [:submodule {:optional true} Submodule]])
+
+(def Status
+  [:map
+   [:branch
+    [:map
+     [:name [:maybe :string]]
+     [:oid [:maybe Oid]]
+     [:detached? :boolean]
+     [:unborn? :boolean]
+     [:upstream [:maybe :string]]
+     [:ahead [:maybe :int]]
+     [:behind [:maybe :int]]]]
+   [:staged [:vector Change]]
+   [:unstaged [:vector Change]]
+   [:untracked [:vector [:map [:path Path] [:status [:= :untracked]]]]]
+   [:conflicted [:vector Conflict]]
+   [:ignored {:optional true} [:vector [:map [:path Path] [:status [:= :ignored]]]]]
+   [:clean? :boolean]])
+
 ;; Errors
 
 (def ErrorKind
@@ -80,6 +144,7 @@
    :timeout
    :parse-failed
    :not-a-repository
+   :no-work-tree
    :unsafe-repository
    :unknown-revision
    :locked

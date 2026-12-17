@@ -1,6 +1,12 @@
 (ns clj-git.impl.parse-test
   (:require [clj-git.impl.parse :as parse]
-            [clojure.test :refer [are deftest is]]))
+            [clj-git.schema :as schema]
+            [clojure.string :as str]
+            [clojure.test :refer [are deftest is testing]]
+            [clojure.test.check :as tc]
+            [clojure.test.check.generators :as gen]
+            [clojure.test.check.properties :as prop]
+            [malli.core :as m]))
 
 (deftest chomp
   (are [in out] (= out (parse/chomp in))
@@ -11,3 +17,73 @@
           :inside-work-tree? true :linked-worktree? true :object-format :sha1}
          (parse/repository "/r/.git/worktrees/w\n/r/.git\nfalse\ntrue\nsha1\n")))
   (is (nil? (parse/repository "unexpected"))))
+
+(def ^:private oid (str/join (repeat 40 "a")))
+
+(defn- z [& records]
+  (str/join (map #(str % "\u0000") records)))
+
+(defn- ordinary [xy sub path]
+  (str/join " " ["1" xy sub "100644" "100644" "100644" oid oid path]))
+
+(deftest status-branch
+  (let [branch #(:branch (parse/status (apply z %&)))]
+    (is (= {:name "main" :oid oid :detached? false :unborn? false
+            :upstream "origin/main" :ahead 2 :behind 10}
+           (branch (str "# branch.oid " oid) "# branch.head main"
+                   "# branch.upstream origin/main" "# branch.ab +2 -10")))
+    (is (= {:name "main" :oid nil :detached? false :unborn? true
+            :upstream nil :ahead nil :behind nil}
+           (branch "# branch.oid (initial)" "# branch.head main" "# stash 3")))))
+
+(deftest status-entries
+  (testing "each side of a file with both changes"
+    (is (= {:staged [{:path "n w" :status :renamed :orig-path "o d" :similarity 90}]
+            :unstaged [{:path "n w" :status :modified}]}
+           (-> (parse/status
+                (z (str/join " " ["2" "RM" "N..." "100644" "100644" "100644"
+                                  oid oid "R90" "n w"])
+                   "o d"))
+               (select-keys [:staged :unstaged])))))
+  (testing "submodules"
+    (is (= [{:path "s" :status :modified
+             :submodule {:new-commits? true :modified? false :untracked? true}}]
+           (:unstaged (parse/status (z (ordinary ".M" "SC.U" "s")))))))
+  (testing "output in an unknown form"
+    (are [out] (nil? (parse/status out))
+      (z "garbage")
+      (z "1 .M N...")
+      (z (ordinary "Q." "N..." "a"))
+      (z "u QQ N... 1 1 1 1 a b c p")
+      (z "2 R. N... 1 1 1 a b R100 no-origin"))))
+
+(def ^:private path-gen
+  (gen/not-empty (gen/fmap #(str/replace % "\u0000" "") gen/string)))
+
+(deftest status-properties
+  (testing "any path survives parsing"
+    (let [result
+          (tc/quick-check
+           200
+           (prop/for-all [paths (gen/vector (gen/such-that seq path-gen) 0 5)]
+                         (let [parsed (parse/status
+                                       (apply z (mapcat #(vector (ordinary "M." "N..." %)
+                                                                 (str "? " %)
+                                                                 (str "u UU N... 1 1 1 1 a b c " %))
+                                                        paths)))]
+                           (and (m/validate schema/Status parsed)
+                                (= paths
+                                   (map :path (:staged parsed))
+                                   (map :path (:untracked parsed))
+                                   (map :path (:conflicted parsed)))))))]
+      (is (:pass? result) (pr-str (:shrunk result)))))
+  (testing "any text gives a valid status or nil"
+    (let [record (gen/fmap (fn [[prefix s]] (str prefix s))
+                           (gen/tuple (gen/elements ["" "1 " "2 R. " "u UU " "? " "# branch.ab "])
+                                      gen/string))
+          result (tc/quick-check
+                  500
+                  (prop/for-all [records (gen/vector record 0 4)]
+                                (let [parsed (parse/status (apply z records))]
+                                  (or (nil? parsed) (map? parsed)))))]
+      (is (:pass? result) (pr-str (:shrunk result))))))
