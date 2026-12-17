@@ -213,3 +213,27 @@
                            fast-forward))
        message (conj "--cleanup=whitespace" "--no-log" (str "-m" message)))
       (conj rev)))
+
+(defn cherry-pick [{:keys [rev mainline record-origin?]}]
+  (-> ["-c" "i18n.commitEncoding=UTF-8" "cherry-pick"]
+      (cond->
+       mainline (conj (str "--mainline=" mainline))
+       record-origin? (conj "-x"))
+      (conj rev)))
+
+(defn stash [{:keys [message untracked? keep-index? paths]}]
+  (-> ["-c" "i18n.commitEncoding=UTF-8" "stash" "push"
+       (if keep-index? "--keep-index" "--no-keep-index")]
+      (cond->
+       untracked? (conj "--include-untracked")
+       message (conj (str "--message=" message)))
+      (into (pathspecs paths))))
+
+(defn stashes [_]
+  ["stash" "list" "-z" "--no-show-signature" "--encoding=UTF-8"
+   "--format=tformat:%H%x00%gs%x00%cI"])
+
+(defn stash-apply [command {:keys [index staged?] :or {index 0}}]
+  (-> ["stash" command]
+      (cond-> staged? (conj "--index"))
+      (conj (str index))))

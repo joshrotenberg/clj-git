@@ -170,6 +170,20 @@ Functions that change a repository end in `!`.
 Resolve the `:conflicted` files of `status`, then use `stage!` and `commit!`, or
 go back with `abort-merge!`.
 
+```clojure
+(git/cherry-pick! {:cwd "/work/app" :rev "feat/x~1"})
+;; => {:oid "..." :subject "..." ...}
+
+(git/stash! {:cwd "/work/app" :message "half done" :untracked? true})
+;; => {:index 0 :oid "..." :subject "On main: half done" :date "2026-12-17T..."}
+(git/stashes {:cwd "/work/app"})
+(git/stash-pop! {:cwd "/work/app"})
+```
+
+`cherry-pick!` stops at a conflict in the same way. `abort-cherry-pick!` goes
+back. `stash!` returns nil when there is nothing to save. A stash that cannot be
+applied stays in the list.
+
 ### Any git command
 
 `exec` runs a command that the library does not cover. Arguments are a vector

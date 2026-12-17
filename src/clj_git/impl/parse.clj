@@ -473,3 +473,13 @@
     (re-find #"(?m)^Already up to date" out) :up-to-date
     (re-find #"(?m)^Merge made by " out) :merged
     (re-find #"(?m)^Fast-forward$|\A\z" out) :fast-forward))
+
+(defn stashes [out]
+  (if (= "" out)
+    []
+    (when (str/ends-with? out "\u0000")
+      (let [fields (nul-terminated out)]
+        (when (zero? (mod (count fields) 3))
+          (vec (map-indexed (fn [i [oid subject date]]
+                              {:index i :oid oid :subject subject :date date})
+                            (partition 3 fields))))))))

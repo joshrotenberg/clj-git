@@ -27,12 +27,15 @@
    [#"must be run in a work tree" :no-work-tree]
    [#"detected dubious ownership" :unsafe-repository]
    [#"\.lock': File exists" :locked]
-   [#"(?m)^fatal: pathspec [\s\S]* did not match any files" :path-not-found]
+   [#"(?m)^(?:fatal|error): pathspec [\s\S]* did not match any file" :path-not-found]
    [#"(?m)^The following paths are ignored by" :path-ignored]
-   [#"because you have unmerged files" :conflict]
+   [#"because you have unmerged files|(?m)^error: could not apply " :conflict]
+   [#"previous cherry-pick is now empty" :nothing-to-commit]
+   [#"You do not have the initial commit yet" :no-commits]
+   [#"only has \d+ entr|No stash entries found|is not a valid reference" :unknown-revision]
    [#"(?m)^fatal: (?:a branch named|tag) '.*' already exists" :already-exists]
    [#"is already (?:used by worktree|checked out) at" :branch-in-use]
-   [#"files would be (?:overwritten|removed) by|files would be overwritten" :would-overwrite]
+   [#"would be (?:overwritten|removed) by|could not restore untracked files" :would-overwrite]
    [#"Not possible to fast-forward" :not-fast-forward]
    [#"cannot switch branch while|You have not concluded your" :operation-in-progress]
    [#"(?m)^(?:Author|Committer) identity unknown|empty ident name" :no-identity]
@@ -43,9 +46,10 @@
 
 (def ^:private out-patterns
   ;; Some commands explain a failure on stdout. File names there are indented.
-  [[#"(?m)^(?:nothing to commit|nothing added to commit|no changes added to commit).*"
-    :nothing-to-commit]
-   [#"(?m)^Automatic merge failed.*" :conflict]])
+  [[#"(?m)^Automatic merge failed.*" :conflict]
+   [#"(?m)^CONFLICT \(.*|^.*: needs merge$" :conflict]
+   [#"(?m)^(?:nothing to commit|nothing added to commit|no changes added to commit).*"
+    :nothing-to-commit]])
 
 (defn classify
   "The error kind for a failed git command."

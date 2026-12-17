@@ -4,8 +4,7 @@ Newest interval first. The remaining work list is at the top.
 
 ## Remaining work
 
-1. Mutations: cherry-pick, stash, create and remove work trees, clone, fetch,
-   pull, push.
+1. Mutations: create and remove work trees, clone, fetch, pull, push.
 2. Contract review: generative tests for parsers and output contracts,
    capability metadata, workflow examples.
 
@@ -13,6 +12,27 @@ Newest interval first. The remaining work list is at the top.
 
 - No remote is configured. CI has not run on GitHub.
 - There is no license file.
+
+## Interval 9: cherry-pick and stash (2026-12-17)
+
+- Library: clj-git
+- Objective: cherry-pick one commit, and save and restore local changes.
+- Acceptance: a conflict is an error and is not resolved. A stash that cannot be
+  applied is kept. Local files are not overwritten. The loss of a stash needs an
+  explicit index. No operation opens an editor.
+- Implemented: `cherry-pick!`, `abort-cherry-pick!`, `stashes`, `stash!`,
+  `stash-apply!`, `stash-pop!`, `stash-drop!`.
+- Verification: `bb ci` passes on both runtimes. 58 tests with 1376
+  assertions. The tests check files, HEAD and the stash list after errors.
+- Open problems: when an untracked file is in the way, git can restore the other
+  files of a stash before it fails. A second process can change the stash numbers
+  between `stashes` and `stash-drop!`. `abort-cherry-pick!` without a cherry-pick
+  in progress is `:command-failed`.
+- Decisions: `cherry-pick!` takes one commit, so that its result is one commit.
+  See also the Changes section of `docs/DESIGN.md`.
+- Commit: merged to local `main`. Not pushed, because there is no remote.
+- Next: pull request mutations in clj-gh, tested only with the fake gh. Then work
+  trees, clone, fetch, pull and push here.
 
 ## Interval 8: branches, tags and merge (2026-12-17)
 

@@ -44,6 +44,12 @@ clj-git and clj-gh follow the same conventions. Change them in both.
   clean-up or its encoding, and no editor starts.
 - Hooks, signing and identity work as configured.
 
+A cherry-pick that stops, for a conflict or because the branch has the changes
+already, also stays in progress. The library does not skip or abort it.
+
+Stashes are addressed by `:index`, as git does. The number changes when another
+process adds or removes a stash, so `stash-drop!` has no default.
+
 ## Paths
 
 Every path in an option or a result is relative to the top of the work tree,

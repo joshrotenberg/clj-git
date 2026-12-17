@@ -571,3 +571,102 @@
   (error/check-options! :abort-merge! schema/AbortMergeOptions opts)
   (git :abort-merge! opts "merge" "--abort")
   nil)
+
+(defn cherry-pick!
+  "Apply the changes of one commit to the current branch, as a new commit with
+  the same author and message.
+
+  - `:rev` (required)
+  - `:mainline` for a merge commit, the number of the parent to compare with
+  - `:record-origin?` add the original commit id to the message
+
+  Returns the new commit as in `log`.
+
+  Throws `:conflict` when git cannot apply everything, and `:nothing-to-commit`
+  when the branch has these changes already. In both cases the cherry-pick is
+  then in progress. Either resolve it and use `stage!` and `commit!`, which keeps
+  the original author, or use `abort-cherry-pick!`. Throws `:would-overwrite` or
+  `:unknown-revision` without a change."
+  {:malli/schema [:=> [:cat schema/CherryPickOptions] schema/Commit]}
+  [opts]
+  (error/check-options! :cherry-pick! schema/CherryPickOptions opts)
+  (apply git :cherry-pick! opts (args/cherry-pick opts))
+  (head-commit :cherry-pick! opts))
+
+(defn abort-cherry-pick!
+  "End a cherry-pick that is in progress, and go back to the state before it.
+  Conflict resolutions are lost. Throws when there is none. Returns nil."
+  {:malli/schema [:=> [:cat schema/AbortCherryPickOptions] :nil]}
+  [opts]
+  (error/check-options! :abort-cherry-pick! schema/AbortCherryPickOptions opts)
+  (git :abort-cherry-pick! opts "cherry-pick" "--abort")
+  nil)
+
+(defn- stashes* [op opts]
+  (let [result (apply git op opts (args/stashes opts))]
+    (parsed op result (parse/stashes (:out result)))))
+
+(defn stashes
+  "List the stashes, newest first.
+
+  Each has `:index`, `:oid`, `:subject` and `:date`. Git puts the branch in the
+  subject, as in `\"On main: message\"`. All work trees share the stashes."
+  {:malli/schema [:=> [:cat schema/StashesOptions] schema/Stashes]}
+  [opts]
+  (error/check-options! :stashes schema/StashesOptions opts)
+  (stashes* :stashes opts))
+
+(defn stash!
+  "Save local changes as a stash, and remove them from the work tree and the
+  index.
+
+  - `:message`
+  - `:untracked?` include untracked files (default: false, they stay)
+  - `:keep-index?` leave staged changes in place. The stash contains them too.
+  - `:paths` only these files and directories
+
+  Returns the stash as in `stashes`, or nil when there was nothing to save."
+  {:malli/schema [:=> [:cat schema/StashOptions] [:maybe schema/Stash]]}
+  [opts]
+  (error/check-options! :stash! schema/StashOptions opts)
+  (let [result (apply git :stash! opts (args/stash opts))]
+    (when-not (= "No local changes to save\n" (:out result))
+      (parsed :stash! result (first (stashes* :stash! opts))))))
+
+(defn- use-stash! [op command opts]
+  (error/check-options! op schema/StashApplyOptions opts)
+  (apply git op opts (args/stash-apply command opts))
+  nil)
+
+(defn stash-apply!
+  "Apply a stash to the work tree, and keep the stash.
+
+  - `:index` number of the stash (default: 0, the newest)
+  - `:staged?` also restore what was staged (default: false, changes to tracked
+    files come back unstaged)
+
+  Returns nil. Throws `:conflict`, with conflict markers in the work tree;
+  `:would-overwrite`; or `:unknown-revision` when there is no such stash. When an
+  untracked file is in the way, git can restore the other files first."
+  {:malli/schema [:=> [:cat schema/StashApplyOptions] :nil]}
+  [opts]
+  (use-stash! :stash-apply! "apply" opts))
+
+(defn stash-pop!
+  "Apply a stash as `stash-apply!` does, and then remove it. Git keeps the stash
+  after an error."
+  {:malli/schema [:=> [:cat schema/StashApplyOptions] :nil]}
+  [opts]
+  (use-stash! :stash-pop! "pop" opts))
+
+(defn stash-drop!
+  "Remove a stash without applying it. Its changes are lost.
+
+  - `:index` number of the stash (required)
+
+  Returns nil."
+  {:malli/schema [:=> [:cat schema/StashDropOptions] :nil]}
+  [{:keys [index] :as opts}]
+  (error/check-options! :stash-drop! schema/StashDropOptions opts)
+  (git :stash-drop! opts "stash" "drop" "--quiet" (str index))
+  nil)

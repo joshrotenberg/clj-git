@@ -424,6 +424,43 @@
 
 (def AbortMergeOptions (options))
 
+(def CherryPickOptions
+  (options
+   [:rev SingleRev]
+   [:mainline {:optional true} [:int {:min 1}]]
+   [:record-origin? {:optional true} :boolean]))
+
+(def AbortCherryPickOptions (options))
+
+(def StashOptions
+  (options
+   [:message {:optional true} Message]
+   [:untracked? {:optional true} :boolean]
+   [:keep-index? {:optional true} :boolean]
+   [:paths {:optional true} Paths]))
+
+(def Stash
+  "`:index` is the number in `stash@{0}`. It changes when stashes are added or
+  removed. `:oid` does not."
+  [:map
+   [:index [:int {:min 0}]]
+   [:oid Oid]
+   [:subject :string]
+   [:date :string]])
+
+(def StashesOptions (options))
+
+(def Stashes [:vector Stash])
+
+(def StashApplyOptions
+  (options
+   [:index {:optional true} [:int {:min 0}]]
+   [:staged? {:optional true} :boolean]))
+
+(def StashDropOptions
+  (options
+   [:index [:int {:min 0}]]))
+
 ;; Errors
 
 (def ErrorKind
