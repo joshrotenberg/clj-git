@@ -4,8 +4,8 @@ Newest interval first. The remaining work list is at the top.
 
 ## Remaining work
 
-1. Inspection: show, diff, diff statistics, changed files, branches, tags,
-   remotes, worktrees, configuration.
+1. Inspection: show, file content at a revision, branches, tags, remotes,
+   worktrees, configuration.
 2. Mutations: see the phases in the first interval's objective.
 3. Contract review: generative tests for parsers and output contracts,
    capability metadata, workflow examples.
@@ -14,6 +14,25 @@ Newest interval first. The remaining work list is at the top.
 
 - No remote is configured. CI has not run on GitHub.
 - There is no license file.
+
+## Interval 4: diffs (2026-12-16)
+
+- Library: clj-git
+- Objective: compare the index, the work tree and revisions.
+- Acceptance: every kind of change, conflicts, unusual names and repositories
+  without commits. Applying the hunks to the old lines gives the new lines, also
+  when content looks like patch syntax. The patch text applies to the same tree.
+  User configuration does not change the result.
+- Implemented: `changed-files`, `diff-stat`, `diff`, `patch`.
+- Verification: `bb ci` passes on both runtimes. 34 tests with 519 assertions,
+  including a property test of hunks against real git.
+- Open problems: content that is not UTF-8 is changed in `diff` and `patch`, so
+  such a patch may not apply. `diff` reads the whole output into memory.
+- Decisions: see the Diffs section of `docs/DESIGN.md`. There is no option to
+  ignore whitespace, because git then leaves files out of the patch.
+- Commit: merged to local `main`. Not pushed, because there is no remote.
+- Next: issues in clj-gh, with the naming rules for normalized fields. Then
+  show, branches and tags here.
 
 ## Interval 3: current branch, revisions and log (2026-12-16)
 

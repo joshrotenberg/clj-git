@@ -40,6 +40,19 @@ A revision cannot start with `-` or contain a line break. `resolve-rev` sends it
 through standard input. `log` passes it before `--`, so git never reads it as an
 option or a path.
 
+## Diffs
+
+- One git command returns the file list, the line counts and the patch. Paths
+  come from the NUL-separated file list, because git quotes them in the patch.
+  Patch sections are matched to files by position, and a different number of
+  sections is an error.
+- The line counts in a hunk header decide where the hunk ends. Content that
+  looks like a header is read as content.
+- A conflicted file has the status `:unmerged` and no hunks. Git's default is a
+  combined diff, which has a different structure.
+- `:from` and `:to` each name one object. A range in `:from` would change what
+  is compared without an error.
+
 ## User configuration
 
 Options that are not given follow the user's git configuration where it changes

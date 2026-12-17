@@ -44,3 +44,43 @@
        untracked (conj (str "--untracked-files=" (name untracked)))
        ignored? (conj "--ignored"))
       (into (pathspecs paths))))
+
+(defn diff-problem
+  "Why a combination of diff options has no meaning, as [path message], or nil."
+  [{:keys [staged? from to merge-base?]}]
+  (cond
+    (and to (not from)) [[:to] "needs :from"]
+    (and to staged?) [[:to] "cannot be combined with :staged?"]
+    (and merge-base? (not from)) [[:merge-base?] "needs :from"]))
+
+(defn- diff-command
+  "A `git diff` command with `output` flags. Every setting that changes the form
+  of the output is explicit."
+  [output {:keys [staged? from to merge-base? paths renames?]
+           :or {renames? true}}]
+  (-> ["--no-optional-locks" "diff"]
+      (into output)
+      (into ["--no-color" "--no-ext-diff" "--no-textconv" "--no-relative"
+             "--default-prefix" "--submodule=short" "--inter-hunk-context=0"
+             (if renames? "--find-renames" "--no-renames")])
+      (cond->
+       staged? (conj "--cached")
+       merge-base? (conj "--merge-base")
+       ;; Report a conflicted file as unmerged. Git's default here is a combined
+       ;; diff, which has another format. The flag is only valid without revisions.
+       (not (or staged? from)) (conj "-0")
+       from (conj from)
+       to (conj to))
+      (into (or (pathspecs paths) ["--"]))))
+
+(defn changed-files [opts]
+  (diff-command ["-z" "--raw" "--numstat"] opts))
+
+(defn- unified [{:keys [context] :or {context 3}}]
+  (str "--unified=" context))
+
+(defn diff [opts]
+  (diff-command ["-z" "--raw" "--numstat" "--patch" (unified opts)] opts))
+
+(defn patch [opts]
+  (diff-command ["--patch" "--binary" "--full-index" (unified opts)] opts))

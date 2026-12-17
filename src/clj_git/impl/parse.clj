@@ -156,3 +156,166 @@
                                       [:staged :unstaged :untracked :conflicted]))
         (when-let [[status records] (status-record status records)]
           (recur status records))))))
+
+;; Diffs. The output of `git diff -z --raw --numstat --patch` is a raw record for
+;; every file, a numstat record for files with content changes, an empty field and
+;; the patch. Paths in the patch are quoted, so they are taken from the raw
+;; records and the sections of the patch are matched by position.
+
+(defn- token
+  "The text from `start` to the next NUL, and the position after it."
+  [s start]
+  (when-let [end (str/index-of s "\u0000" start)]
+    [(subs s start end) (inc end)]))
+
+(defn- mode [s]
+  (when-not (= "000000" s) s))
+
+(defn- raw-record [out start]
+  (when-let [[header after-header] (token out start)]
+    (when-let [[_ old-mode new-mode code score]
+               (re-matches #":(\d{6}) (\d{6}) [0-9a-f.]+ [0-9a-f.]+ ([A-Z])(\d*)" header)]
+      (when-let [status (get (assoc change-status \U :unmerged) (first code))]
+        (when-let [[path after-path] (token out after-header)]
+          (let [file {:status status
+                      :old-mode (mode old-mode)
+                      :new-mode (mode new-mode)}]
+            (if (#{:renamed :copied} status)
+              (when-let [[new-path end] (token out after-path)]
+                [(assoc file
+                        :path new-path
+                        :orig-path path
+                        :similarity (parse-long score))
+                 end])
+              [(assoc file :path path) after-path])))))))
+
+(defn- numstat-record
+  "Parse a record to [[path counts] end]. A renamed file has an empty path and
+  then the old and the new path."
+  [out start]
+  (when-let [[record end] (token out start)]
+    (when-let [[_ additions deletions path]
+               (re-matches #"(?s)(\d+|-)\t(\d+|-)\t(.*)" record)]
+      (let [counts {:binary? (= "-" additions)
+                    :additions (parse-long additions)
+                    :deletions (parse-long deletions)}]
+        (if (= "" path)
+          (when-let [[_ end] (token out end)]
+            (when-let [[new-path end] (token out end)]
+              [[new-path counts] end]))
+          [[path counts] end])))))
+
+(defn- records
+  "Read records with `read-record` while the character at the position satisfies
+  `starts?`. Return [records end], or nil when one is malformed."
+  [out start starts? read-record]
+  (loop [found [] position start]
+    (if (and (< position (count out)) (starts? (nth out position)))
+      (when-let [[record end] (read-record out position)]
+        (recur (conj found record) end))
+      [found position])))
+
+(defn- file-records
+  "Return [files end] for the raw and numstat records at the start of `out`."
+  [out]
+  (when-let [[files end] (records out 0 #{\:} raw-record)]
+    (when-let [[stats end] (records out end (set "0123456789-") numstat-record)]
+      (let [stats (into {} stats)
+            ;; Git leaves out files whose content is the same.
+            unchanged {:binary? false :additions 0 :deletions 0}]
+        [(mapv #(merge % (get stats (:path %) unchanged)) files) end]))))
+
+(defn changed-files
+  "Parse `git diff -z --raw --numstat`."
+  [out]
+  (when-let [[files end] (file-records out)]
+    (when (= end (count out)) files)))
+
+(defn diff-stat
+  "Totals for parsed files."
+  [files]
+  {:files (count files)
+   :additions (transduce (keep :additions) + files)
+   :deletions (transduce (keep :deletions) + files)})
+
+(defn- hunk-header [line]
+  (when-let [[_ old-start old-lines new-start new-lines section]
+             (re-matches #"(?s)@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@ ?(.*)" line)]
+    {:old-start (parse-long old-start)
+     :old-lines (if old-lines (parse-long old-lines) 1)
+     :new-start (parse-long new-start)
+     :new-lines (if new-lines (parse-long new-lines) 1)
+     :section section
+     :lines []
+     :old-no-newline? false
+     :new-no-newline? false}))
+
+(defn- hunk
+  "Parse the hunk that starts at index `start` of `lines`. The line counts in the
+  header decide where it ends, so its content cannot look like a header. Return
+  [hunk end], or nil."
+  [lines start]
+  (when-let [header (hunk-header (nth lines start))]
+    (loop [hunk header
+           i (inc start)
+           old-left (:old-lines header)
+           new-left (:new-lines header)]
+      (let [line (get lines i)
+            text (if (seq line) (subs line 1) "")
+            add (fn [kind] (update hunk :lines conj [kind text]))]
+        (cond
+          (and line (str/starts-with? line "\\"))
+          (let [kind (first (peek (:lines hunk)))]
+            (recur (cond-> hunk
+                     (#{:context :deleted} kind) (assoc :old-no-newline? true)
+                     (#{:context :added} kind) (assoc :new-no-newline? true))
+                   (inc i) old-left new-left))
+
+          (and (zero? old-left) (zero? new-left)) [hunk i]
+          (or (nil? line) (neg? old-left) (neg? new-left)) nil
+
+          :else
+          ;; diff.suppressBlankEmpty removes the space from empty context lines.
+          (case (first line)
+            (\space nil) (recur (add :context) (inc i) (dec old-left) (dec new-left))
+            \+ (recur (add :added) (inc i) old-left (dec new-left))
+            \- (recur (add :deleted) (inc i) (dec old-left) new-left)
+            nil))))))
+
+(defn- patch-sections
+  "Parse a patch to a vector with the hunks of each section, or nil."
+  [patch]
+  (let [lines (str/split (chomp patch) #"\n" -1)]
+    (loop [sections [] i 0]
+      (let [line (get lines i)]
+        (cond
+          (nil? line) sections
+
+          (or (str/starts-with? line "diff --git ")
+              (str/starts-with? line "* Unmerged path "))
+          (recur (conj sections []) (inc i))
+
+          (str/starts-with? line "@@ ")
+          (when (seq sections)
+            (when-let [[hunk end] (hunk lines i)]
+              (recur (conj (pop sections) (conj (peek sections) hunk)) end)))
+
+          :else (recur sections (inc i)))))))
+
+(defn diff
+  "Parse `git diff -z --raw --numstat --patch`."
+  [out]
+  (when-let [[files end] (file-records out)]
+    (cond
+      (= end (count out)) (when (empty? files) [])
+      (= \u0000 (nth out end))
+      (when-let [sections (patch-sections (subs out (inc end)))]
+        ;; Git shows a type change as a deletion and an addition.
+        (let [size #(if (= :type-changed (:status %)) 2 1)]
+          (when (= (count sections) (transduce (map size) + files))
+            (loop [result [] files files sections sections]
+              (if-let [file (first files)]
+                (let [[own others] (split-at (size file) sections)]
+                  (recur (conj result (assoc file :hunks (vec (mapcat identity own))))
+                         (rest files) others))
+                result))))))))

@@ -58,6 +58,13 @@
   [op result]
   (error op (classify result) (summary result) result))
 
+(defn reject!
+  "Throw `:invalid-options` for the option at `path`."
+  [op path message]
+  (throw (error op :invalid-options
+                (str "Invalid options: " (pr-str path) " " message)
+                {:problems [{:path path :problem :invalid :message message}]})))
+
 (defn check-options!
   "Throw `:invalid-options` unless `opts` matches `schema`."
   [op schema opts]

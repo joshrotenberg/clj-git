@@ -65,6 +65,32 @@ Paths are relative to the top of the work tree, in results and in options.
 ;; => {:name "main" :oid "9fceb02..." :detached? false :unborn? false}
 ```
 
+Four operations compare states. They take the same options:
+
+| Options | Compares |
+|---|---|
+| none | the index with the work tree |
+| `:staged? true` | HEAD with the index |
+| `:from` | a revision with the work tree |
+| `:from` and `:to` | two revisions |
+
+```clojure
+(git/diff-stat {:cwd "/work/app" :from "main" :to "topic" :merge-base? true})
+;; => {:files 1 :additions 1 :deletions 1}
+
+(git/changed-files {:cwd "/work/app" :staged? true})
+;; => [{:path "a.txt" :status :modified :old-mode "100644" :new-mode "100644"
+;;      :binary? false :additions 1 :deletions 1}]
+
+(git/diff {:cwd "/work/app" :staged? true})
+;; => [{:path "a.txt" :status :modified ...
+;;      :hunks [{:old-start 1 :old-lines 2 :new-start 1 :new-lines 2 :section ""
+;;               :lines [[:context "one"] [:deleted "two"] [:added "2"]]
+;;               :old-no-newline? false :new-no-newline? false}]}]
+```
+
+`patch` returns the same difference as text for `git apply`.
+
 Every operation takes one map. These options are common to all of them:
 
 | Option | Meaning | Default |

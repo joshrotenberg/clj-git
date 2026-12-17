@@ -80,6 +80,10 @@
   "A revision such as \"HEAD~2\", a branch, a tag or an object id."
   [:re "^(?!-)[^\\x00\\r\\n]+\\z"])
 
+(def SingleRev
+  "A revision that names one object. Ranges and exclusions are not allowed."
+  [:and Rev [:re "^(?!\\^)(?!.*\\.\\.)(?!.*\\^[!@]\\z)(?!.*\\^-\\d*\\z)"]])
+
 (def CurrentBranchOptions (options))
 
 (def CurrentBranch
@@ -192,6 +196,62 @@
    [:conflicted [:vector Conflict]]
    [:ignored {:optional true} [:vector [:map [:path Path] [:status [:= :ignored]]]]]
    [:clean? :boolean]])
+
+;; Diffs
+
+(def diff-entries
+  [[:staged? {:optional true} :boolean]
+   [:from {:optional true} SingleRev]
+   [:to {:optional true} SingleRev]
+   [:merge-base? {:optional true} :boolean]
+   [:paths {:optional true} Paths]
+   [:renames? {:optional true} :boolean]])
+
+(def ChangedFilesOptions (apply options diff-entries))
+
+(def DiffOptions
+  (apply options
+         [:context {:optional true} [:int {:min 0}]]
+         diff-entries))
+
+(def changed-file-entries
+  [[:path Path]
+   [:status [:enum :modified :type-changed :added :deleted :renamed :copied
+             :unmerged]]
+   [:orig-path {:optional true} Path]
+   [:similarity {:optional true} [:int {:min 0 :max 100}]]
+   [:old-mode [:maybe :string]]
+   [:new-mode [:maybe :string]]
+   [:binary? :boolean]
+   [:additions [:maybe :int]]
+   [:deletions [:maybe :int]]])
+
+(def ChangedFile
+  "`:orig-path` and `:similarity` are present for renamed and copied files. The
+  counts are nil for binary files."
+  (into [:map] changed-file-entries))
+
+(def ChangedFiles [:vector ChangedFile])
+
+(def DiffStat
+  [:map
+   [:files :int]
+   [:additions :int]
+   [:deletions :int]])
+
+(def Hunk
+  [:map
+   [:old-start :int]
+   [:old-lines :int]
+   [:new-start :int]
+   [:new-lines :int]
+   [:section :string]
+   [:lines [:vector [:tuple [:enum :context :added :deleted] :string]]]
+   [:old-no-newline? :boolean]
+   [:new-no-newline? :boolean]])
+
+(def Diff
+  [:vector (conj (into [:map] changed-file-entries) [:hunks [:vector Hunk]])])
 
 ;; Errors
 

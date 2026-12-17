@@ -190,3 +190,66 @@
       (if (= :no-commits (:kind (error-data e)))
         []
         (throw e)))))
+
+(defn- diff-result [op schema opts args parse]
+  (error/check-options! op schema opts)
+  (when-let [[path message] (args/diff-problem opts)]
+    (error/reject! op path message))
+  (let [result (apply git op opts (args opts))]
+    (parsed op result (parse (:out result)))))
+
+(defn changed-files
+  "List the files that differ between two states.
+
+  The options choose what to compare:
+
+  | Options | Compares |
+  |---|---|
+  | none | the index with the work tree |
+  | `:staged? true` | HEAD, or `:from`, with the index |
+  | `:from` | a revision with the work tree |
+  | `:from` and `:to` | two revisions |
+
+  - `:merge-base?` start from the merge base of `:from` and the other side
+  - `:paths` only these paths
+  - `:renames?` detect renames (default true)
+
+  Returns a vector of maps with `:path`, `:status`, `:old-mode`, `:new-mode`,
+  `:binary?`, `:additions` and `:deletions`. Renamed and copied files also have
+  `:orig-path` and `:similarity`. Counts are nil for binary files. A conflicted
+  file has the status `:unmerged`. Untracked files are not part of a diff. See
+  `status`."
+  {:malli/schema [:=> [:cat schema/ChangedFilesOptions] schema/ChangedFiles]}
+  [opts]
+  (diff-result :changed-files schema/ChangedFilesOptions opts
+               args/changed-files parse/changed-files))
+
+(defn diff-stat
+  "Count changed files and lines. Takes the options of `changed-files`.
+
+  Returns `{:files :additions :deletions}`. Binary files count as files only."
+  {:malli/schema [:=> [:cat schema/ChangedFilesOptions] schema/DiffStat]}
+  [opts]
+  (parse/diff-stat (diff-result :diff-stat schema/ChangedFilesOptions opts
+                                args/changed-files parse/changed-files)))
+
+(defn diff
+  "Like `changed-files`, with the changed lines of each file.
+
+  - `:context` number of unchanged lines around a change (default 3)
+
+  Each file also has `:hunks`. A hunk has `:old-start`, `:old-lines`,
+  `:new-start`, `:new-lines`, `:section` (text that git found to locate it) and
+  `:lines`, a vector of `[kind text]` where kind is `:context`, `:added` or
+  `:deleted`. `:old-no-newline?` and `:new-no-newline?` tell that the file ends
+  there without a newline. Binary and conflicted files have no hunks."
+  {:malli/schema [:=> [:cat schema/DiffOptions] schema/Diff]}
+  [opts]
+  (diff-result :diff schema/DiffOptions opts args/diff parse/diff))
+
+(defn patch
+  "The difference as patch text that `git apply` accepts, with binary changes.
+  Takes the options of `diff`. Returns an empty string when nothing differs."
+  {:malli/schema [:=> [:cat schema/DiffOptions] :string]}
+  [opts]
+  (diff-result :patch schema/DiffOptions opts args/patch identity))

@@ -114,3 +114,29 @@
                                                                              "e" "d" "s" (str % "\n"))
                                                                     messages)))))))]
       (is (:pass? result) (pr-str (:shrunk result))))))
+
+(defn- raw [code & paths]
+  (apply z (str ":100644 100644 a b " code) paths))
+
+(deftest diff-output-in-an-unknown-form
+  (testing "file records"
+    (are [out] (nil? (parse/changed-files out))
+      "junk"
+      (raw "Q" "a")
+      ":100644 100644 a b M\u0000unterminated"
+      (raw "R100" "only-one")
+      (str (raw "M" "a") (z "1\tbad"))
+      (str (raw "M" "a") "trailing")))
+  (testing "patches"
+    (let [records (str (raw "M" "a") (z "1\t1\ta"))]
+      (is (= [[:deleted "x"] [:added "y"]]
+             (-> (parse/diff (str records "\u0000diff --git a/a b/a\n@@ -1 +1 @@\n-x\n+y\n"))
+                 first :hunks first :lines)))
+      (are [patch] (nil? (parse/diff (str records patch)))
+        ""
+        "\u0000"
+        "\u0000@@ -1 +1 @@\n-x\n+y\n"
+        "\u0000diff --git a/a b/a\n@@ -1 +1 @@\n-x\n"
+        "\u0000diff --git a/a b/a\n@@ -1 +1 @@\n?x\n+y\n"
+        "\u0000diff --git a/a b/a\n@@ bad @@\n"
+        "\u0000diff --git a/a b/a\ndiff --git a/b b/b\n"))))
