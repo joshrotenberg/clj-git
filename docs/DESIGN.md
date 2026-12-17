@@ -34,6 +34,12 @@ the current directory. An absolute path inside the work tree also works.
 Paths are literal. `*` and `:` have no special meaning. An empty `:paths` is an
 error, because git would read it as no limit.
 
+## Revisions
+
+A revision cannot start with `-` or contain a line break. `resolve-rev` sends it
+through standard input. `log` passes it before `--`, so git never reads it as an
+option or a path.
+
 ## User configuration
 
 Options that are not given follow the user's git configuration where it changes

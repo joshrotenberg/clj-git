@@ -49,6 +49,22 @@ Add the library from a local checkout, in `deps.edn` or `bb.edn`:
 
 Paths are relative to the top of the work tree, in results and in options.
 
+```clojure
+(git/log {:cwd "/work/app" :rev "main..topic" :limit 1})
+;; => [{:oid "9fceb02..." :tree "e7b03d7..." :parents ["de8f5d5..."]
+;;      :author {:name "Ada" :email "ada@example.com"
+;;               :date "2026-12-16T22:39:20-08:00"}
+;;      :committer {...}
+;;      :subject "feat: add parser"
+;;      :message "feat: add parser\n\nDetails."}]
+
+(git/resolve-rev {:cwd "/work/app" :rev "v1.0^{commit}"})
+;; => {:oid "9fceb02..." :type :commit}
+
+(git/current-branch {:cwd "/work/app"})
+;; => {:name "main" :oid "9fceb02..." :detached? false :unborn? false}
+```
+
 Every operation takes one map. These options are common to all of them:
 
 | Option | Meaning | Default |

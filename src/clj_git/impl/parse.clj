@@ -22,6 +22,44 @@
          :linked-worktree? (not= git-dir common-dir)
          :object-format (keyword object-format)}))))
 
+(defn symbolic-ref
+  "The branch name in `symbolic-ref HEAD` output."
+  [out]
+  (str/replace-first (chomp out) #"^refs/heads/" ""))
+
+(defn resolved-rev
+  "Parse one `cat-file --batch-check` answer. Nil when the object is missing or
+  its abbreviated name is ambiguous."
+  [out]
+  (when-let [[_ oid type] (re-matches #"([0-9a-f]{40,64}) (commit|tree|blob|tag) \d+\n" out)]
+    {:oid oid :type (keyword type)}))
+
+(defn- nul-terminated
+  "Split text into the fields that end in NUL. Nil when the last one does not."
+  [out]
+  (let [parts (str/split out #"\u0000" -1)]
+    (when (= "" (peek parts)) (pop parts))))
+
+(defn- commit
+  [[oid tree parents an ae ad cn ce cd subject message]]
+  (let [person (fn [name email date]
+                 {:name name :email email :date (when-not (= "" date) date)})]
+    {:oid oid
+     :tree tree
+     :parents (if (= "" parents) [] (str/split parents #" "))
+     :author (person an ae ad)
+     :committer (person cn ce cd)
+     :subject subject
+     :message (chomp message)}))
+
+(defn log
+  "Parse `git log -z` output in the format of `args/log`. Commit messages cannot
+  contain NUL, so every record has the same number of fields."
+  [out]
+  (when-let [fields (nul-terminated out)]
+    (when (zero? (mod (count fields) 11))
+      (mapv commit (partition 11 fields)))))
+
 (def ^:private change-status
   {\M :modified \T :type-changed \A :added \D :deleted \R :renamed \C :copied})
 
@@ -108,12 +146,13 @@
 (defn status
   "Parse `git status --porcelain=v2 -z --branch`."
   [out]
-  (loop [status {:branch {:name nil :oid nil :detached? false :unborn? false
-                          :upstream nil :ahead nil :behind nil}
-                 :staged [] :unstaged [] :untracked [] :conflicted []}
-         records (butlast (str/split out #"\u0000" -1))]
-    (if (empty? records)
-      (assoc status :clean? (every? #(empty? (% status))
-                                    [:staged :unstaged :untracked :conflicted]))
-      (when-let [[status records] (status-record status records)]
-        (recur status records)))))
+  (when-let [records (nul-terminated out)]
+    (loop [status {:branch {:name nil :oid nil :detached? false :unborn? false
+                            :upstream nil :ahead nil :behind nil}
+                   :staged [] :unstaged [] :untracked [] :conflicted []}
+           records records]
+      (if (empty? records)
+        (assoc status :clean? (every? #(empty? (% status))
+                                      [:staged :unstaged :untracked :conflicted]))
+        (when-let [[status records] (status-record status records)]
+          (recur status records))))))

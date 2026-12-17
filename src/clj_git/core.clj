@@ -117,3 +117,76 @@
   (let [result (apply git :status opts (args/status opts))]
     (cond-> (parsed :status result (parse/status (:out result)))
       ignored? (update :ignored vec))))
+
+(defn- resolve-rev*
+  "The object that `rev` names, or nil. The revision goes through standard input,
+  so it cannot be read as an option."
+  [op opts rev]
+  (parse/resolved-rev
+   (:out (process/run-ok op (assoc (common opts)
+                                   :args ["cat-file" "--batch-check"]
+                                   :in (str rev "\n"))))))
+
+(defn resolve-rev
+  "Find the object that a revision names.
+
+  - `:rev` revision (required)
+
+  Returns `{:oid :type}`. An annotated tag resolves to the tag object. Use
+  `\"v1^{commit}\"` for the commit it points to. Throws `:unknown-revision` when
+  there is no such object or an abbreviated id is ambiguous."
+  {:malli/schema [:=> [:cat schema/ResolveRevOptions] schema/ResolvedRev]}
+  [{:keys [rev] :as opts}]
+  (error/check-options! :resolve-rev schema/ResolveRevOptions opts)
+  (or (resolve-rev* :resolve-rev opts rev)
+      (throw (error/error :resolve-rev :unknown-revision
+                          (str "Unknown revision: " rev) {}))))
+
+(defn current-branch
+  "Describe what HEAD points to.
+
+  Returns `{:name :oid :detached? :unborn?}`. `:name` is nil when HEAD is
+  detached. `:oid` is nil when the branch has no commits. These keys have the
+  same meaning in the `:branch` of `status`."
+  {:malli/schema [:=> [:cat schema/CurrentBranchOptions] schema/CurrentBranch]}
+  [opts]
+  (error/check-options! :current-branch schema/CurrentBranchOptions opts)
+  (let [{:keys [exit out]} (process/run-ok
+                            :current-branch
+                            (assoc (common opts)
+                                   :args ["symbolic-ref" "--quiet" "HEAD"])
+                            ;; Status 1 means that HEAD is not a symbolic ref.
+                            #{0 1})
+        oid (:oid (resolve-rev* :current-branch opts "HEAD^{commit}"))]
+    {:name (when (zero? exit) (parse/symbolic-ref out))
+     :oid oid
+     :detached? (= 1 exit)
+     :unborn? (nil? oid)}))
+
+(defn log
+  "List commits, newest first.
+
+  - `:rev` revision or range such as `\"main..topic\"` (default: HEAD)
+  - `:all?` start from every ref
+  - `:limit`, `:skip` numbers of commits. There is no default limit.
+  - `:paths` only commits that change these paths
+  - `:follow?` follow a single path through renames and copies
+  - `:first-parent?` follow only the first parent of merges
+  - `:merges` `:only` or `:none`
+  - `:since`, `:until` dates in any form that git accepts. Git does not reject
+    text that it cannot read as a date, so prefer ISO 8601.
+  - `:author`, `:grep` regular expressions for the author and the message
+
+  Returns a vector of commits with `:oid`, `:tree`, `:parents`, `:author`,
+  `:committer`, `:subject` and `:message` (the whole message). The vector is
+  empty when the current branch has no commits."
+  {:malli/schema [:=> [:cat schema/LogOptions] schema/Log]}
+  [opts]
+  (error/check-options! :log schema/LogOptions opts)
+  (try
+    (let [result (apply git :log opts (args/log opts))]
+      (parsed :log result (parse/log (:out result))))
+    (catch clojure.lang.ExceptionInfo e
+      (if (= :no-commits (:kind (error-data e)))
+        []
+        (throw e)))))

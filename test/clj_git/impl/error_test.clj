@@ -9,6 +9,7 @@
     "fatal: Unable to create '/x/.git/index.lock': File exists." :locked
     "fatal: ambiguous argument 'x': unknown revision or path not in the working tree." :unknown-revision
     "fatal: this operation must be run in a work tree" :no-work-tree
+    "fatal: your current branch 'main' does not have any commits yet" :no-commits
     "fatal: something else" :command-failed
     "" :command-failed))
 

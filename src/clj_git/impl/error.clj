@@ -35,6 +35,7 @@
    [#"must be run in a work tree" :no-work-tree]
    [#"detected dubious ownership" :unsafe-repository]
    [#"\.lock': File exists" :locked]
+   [#"does not have any commits yet" :no-commits]
    [#"unknown revision|bad revision|Needed a single revision|[Nn]ot a valid object name|invalid reference"
     :unknown-revision]])
 

@@ -4,9 +4,8 @@ Newest interval first. The remaining work list is at the top.
 
 ## Remaining work
 
-1. Inspection: current branch, branches, log, show, diff, diff
-   statistics, changed files, revision resolution, remotes, tags, worktrees,
-   configuration.
+1. Inspection: show, diff, diff statistics, changed files, branches, tags,
+   remotes, worktrees, configuration.
 2. Mutations: see the phases in the first interval's objective.
 3. Contract review: generative tests for parsers and output contracts,
    capability metadata, workflow examples.
@@ -15,6 +14,26 @@ Newest interval first. The remaining work list is at the top.
 
 - No remote is configured. CI has not run on GitHub.
 - There is no license file.
+
+## Interval 3: current branch, revisions and log (2026-12-16)
+
+- Library: clj-git
+- Objective: read HEAD, objects and history.
+- Acceptance: correct for empty repositories, detached HEAD, merges, ranges,
+  renames, empty messages and commits in another encoding. A revision cannot be
+  read as an option or a path.
+- Implemented: `current-branch`, `resolve-rev`, `log`, and the `:no-commits`
+  error kind.
+- Fixed: `status` ignored a truncated last record. It now throws
+  `:parse-failed`.
+- Verification: `bb ci` passes on both runtimes. 28 tests with 372 assertions.
+- Open problems: git accepts any text for `:since` and `:until`. `status` still
+  reads a branch named `(detached)` as a detached HEAD. `current-branch` does
+  not.
+- Decisions: `log` returns an empty vector for a branch without commits.
+  `:message` is the whole message without its final newline.
+- Commit: merged to local `main`. Not pushed, because there is no remote.
+- Next: GraphQL in clj-gh. Then diff, diff statistics and changed files here.
 
 ## Interval 2: status (2026-12-16)
 

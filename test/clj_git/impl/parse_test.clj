@@ -52,6 +52,7 @@
   (testing "output in an unknown form"
     (are [out] (nil? (parse/status out))
       (z "garbage")
+      "? unterminated"
       (z "1 .M N...")
       (z (ordinary "Q." "N..." "a"))
       (z "u QQ N... 1 1 1 1 a b c p")
@@ -86,4 +87,30 @@
                   (prop/for-all [records (gen/vector record 0 4)]
                                 (let [parsed (parse/status (apply z records))]
                                   (or (nil? parsed) (map? parsed)))))]
+      (is (:pass? result) (pr-str (:shrunk result))))))
+
+(deftest resolved-rev
+  (are [out expected] (= expected (parse/resolved-rev out))
+    (str oid " commit 12\n") {:oid oid :type :commit}
+    "nope missing\n" nil
+    "ab ambiguous\n" nil
+    (str oid " missing\n") nil
+    "" nil))
+
+(deftest log
+  (is (= [] (parse/log "")))
+  (is (nil? (parse/log "unterminated")))
+  (is (nil? (parse/log (z "too" "few"))))
+  (is (= {:name "a" :email "" :date nil}
+         (:author (first (parse/log (z oid oid "" "a" "" "" "c" "c@x" "d" "" ""))))))
+  (testing "any message survives parsing"
+    (let [text (gen/fmap #(str/replace % "\u0000" "") gen/string)
+          result (tc/quick-check
+                  200
+                  (prop/for-all [messages (gen/vector text 0 4)]
+                                (= messages
+                                   (map :message
+                                        (parse/log (apply z (mapcat #(vector oid oid oid "a" "e" "d" "c"
+                                                                             "e" "d" "s" (str % "\n"))
+                                                                    messages)))))))]
       (is (:pass? result) (pr-str (:shrunk result))))))

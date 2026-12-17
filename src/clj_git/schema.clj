@@ -74,6 +74,48 @@
    [:linked-worktree? :boolean]
    [:object-format [:enum :sha1 :sha256]]])
 
+;; Revisions and commits
+
+(def Rev
+  "A revision such as \"HEAD~2\", a branch, a tag or an object id."
+  [:re "^(?!-)[^\\x00\\r\\n]+\\z"])
+
+(def CurrentBranchOptions (options))
+
+(def CurrentBranch
+  [:map
+   [:name [:maybe :string]]
+   [:oid [:maybe Oid]]
+   [:detached? :boolean]
+   [:unborn? :boolean]])
+
+(def ResolveRevOptions
+  (options
+   [:rev Rev]))
+
+(def ResolvedRev
+  [:map
+   [:oid Oid]
+   [:type [:enum :commit :tree :blob :tag]]])
+
+(def Person
+  "`:date` is ISO 8601 with the original offset. It is nil when the commit has
+  no valid date."
+  [:map
+   [:name :string]
+   [:email :string]
+   [:date [:maybe :string]]])
+
+(def Commit
+  [:map
+   [:oid Oid]
+   [:tree Oid]
+   [:parents [:vector Oid]]
+   [:author Person]
+   [:committer Person]
+   [:subject :string]
+   [:message :string]])
+
 ;; Status
 
 (def Path
@@ -92,6 +134,23 @@
    [:ignored? {:optional true} :boolean]
    [:renames? {:optional true} :boolean]
    [:paths {:optional true} Paths]))
+
+(def LogOptions
+  (options
+   [:rev {:optional true} Rev]
+   [:all? {:optional true} :boolean]
+   [:limit {:optional true} [:int {:min 0}]]
+   [:skip {:optional true} [:int {:min 0}]]
+   [:paths {:optional true} Paths]
+   [:follow? {:optional true} :boolean]
+   [:first-parent? {:optional true} :boolean]
+   [:merges {:optional true} [:enum :only :none]]
+   [:since {:optional true} Arg]
+   [:until {:optional true} Arg]
+   [:author {:optional true} Arg]
+   [:grep {:optional true} Arg]))
+
+(def Log [:vector Commit])
 
 (def Submodule
   [:map
@@ -147,6 +206,7 @@
    :no-work-tree
    :unsafe-repository
    :unknown-revision
+   :no-commits
    :locked
    :command-failed])
 
