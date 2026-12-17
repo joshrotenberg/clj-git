@@ -21,6 +21,7 @@ This runs every check. The parts are `bb fmt-check`, `bb lint`, `bb test`
 | `src/clj_git/impl/check.clj` | Option checking |
 | `src/clj_git/impl/args.clj` | Pure argument construction |
 | `src/clj_git/impl/parse.clj` | Pure parsers |
+| `examples` | Programs that use the library, run by `examples_test.clj` |
 | `test/clj_git/test_repo.clj` | Temporary repositories |
 | `test/clj_git/contract.clj` | Assertions for results and errors |
 

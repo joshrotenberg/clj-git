@@ -4,12 +4,34 @@ Newest interval first. The remaining work list is at the top.
 
 ## Remaining work
 
-1. Contract review: workflow examples.
+1. An example with clj-gh, such as a pull request from the commits of a branch.
 
 ## For the owner
 
 - No remote is configured. CI has not run on GitHub.
 - There is no license file.
+
+## Interval 14: workflow examples (2026-12-17)
+
+- Library: clj-git
+- Objective: show that operations compose as data, with programs that people can
+  use, and find what is missing when they do.
+- Acceptance: one program that reads and one that changes and cleans up. Both run
+  as a function on both runtimes and from a shell, use only the public API
+  without `exec`, and are part of `bb ci`.
+- Implemented: `release_notes.clj`, `merge_preview.clj` and their tests.
+- Verification: `bb ci` passes on both runtimes. 72 tests with 2496 assertions.
+  For three real repositories, which were only read, the number of commits since
+  the last release is the one that `git rev-list` gives.
+- Found: after a hook stops the commit of `merge!`, the merge is in progress. The
+  docstring did not say so, and now does. The first version of the preview left
+  its work tree behind in this case.
+- Found: the first version of the release notes used the position of the tag in
+  the log, and missed older commits that were merged after the release.
+- Open problems: the shell commands need the directory of clj-git, because the
+  library is not published.
+- Commit: merged to local `main`. Not pushed, because there is no remote.
+- Next: an example for clj-gh, and one with both libraries.
 
 ## Interval 13: damaged output (2026-12-17)
 

@@ -267,6 +267,17 @@ This is enough to list the operations with their options, without a registry:
    :contract (:malli/schema (meta v))})
 ```
 
+## Examples
+
+Programs in `examples` that combine several operations. Each one is a function
+that returns data, and also runs from a shell in the directory of clj-git:
+
+- [release_notes.clj](examples/release_notes.clj) groups the commits since the
+  last tag: `bb examples/release_notes.clj /work/app`
+- [merge_preview.clj](examples/merge_preview.clj) reports the result of a merge
+  without changing a branch:
+  `bb examples/merge_preview.clj /work/app main feat/x`
+
 ## More
 
 - [docs/DESIGN.md](docs/DESIGN.md): API conventions

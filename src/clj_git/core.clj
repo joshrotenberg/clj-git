@@ -566,8 +566,9 @@
 
   Throws `:conflict` when git cannot merge everything. The merge is then in
   progress: `status` lists the `:conflicted` files. Either resolve them and use
-  `stage!` and `commit!`, or use `abort-merge!`. Throws `:not-fast-forward`,
-  `:would-overwrite` or `:unknown-revision` without a change."
+  `stage!` and `commit!`, or use `abort-merge!`. The merge also stays in progress
+  when a hook stops the commit, which is `:command-failed`. Throws
+  `:not-fast-forward`, `:would-overwrite` or `:unknown-revision` without a change."
   {:malli/schema [:=> [:cat schema/MergeOptions] schema/Merge]}
   [opts]
   (error/check-options! :merge! schema/MergeOptions opts)

@@ -9,18 +9,18 @@
    :task (require 'cognitect.test-runner.api)}
   test {:doc "Run the tests on Babashka."
         :depends [prepare-test]
-        :extra-paths ["test"]
+        :extra-paths ["test" "examples"]
         :task (exec 'cognitect.test-runner.api/test)
         :exec-args {:dirs ["test"]}
         :org.babashka/cli {:coerce {:nses [:symbol] :vars [:symbol]}}}
   jvm-test {:doc "Run the tests on JVM Clojure."
             :task (clojure "-M:test")}
   lint {:doc "Lint with clj-kondo. Warnings fail."
-        :task (shell "clj-kondo --fail-level warning --lint src test deps.edn bb.edn")}
+        :task (shell "clj-kondo --fail-level warning --lint src test examples deps.edn bb.edn")}
   fmt {:doc "Format the sources."
-       :task (clojure "-M:fmt fix src test deps.edn bb.edn")}
+       :task (clojure "-M:fmt fix src test examples deps.edn bb.edn")}
   fmt-check {:doc "Check formatting."
-             :task (clojure "-M:fmt check src test deps.edn bb.edn")}
+             :task (clojure "-M:fmt check src test examples deps.edn bb.edn")}
   ci {:doc "Run every check that CI runs."
       :task (do (run 'fmt-check)
                 (run 'lint)
