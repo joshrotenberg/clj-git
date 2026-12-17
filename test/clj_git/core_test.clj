@@ -36,7 +36,8 @@
       (is (= :invalid-options (:kind (failure #(git/exec {:cwd dir})))))
       (is (= :invalid-options
              (:kind (failure #(git/exec {:cwd dir :args ["a\u0000b"]})))))
-      (is (= [{:path [:cdw] :problem :unknown-key}]
+      (is (= [{:path [:cdw] :problem :unknown-key
+               :message "is not a known key"}]
              (:problems (failure #(git/repository {:cdw dir}))))))
     (testing "missing directory"
       (is (= :invalid-cwd

@@ -17,11 +17,37 @@
   (and (or (nil? min) (<= min n))
        (or (nil? max) (<= n max))))
 
+(defn- message
+  "What a value of `schema` must be. A schema can have its own text in
+  `:error/message`, as in Malli."
+  [schema]
+  (let [[type props children] (parts schema)]
+    (or (:error/message props)
+        (case type
+          :string (str "must be text" (when (:min props) " that is not empty"))
+          :boolean "must be true or false"
+          :keyword "must be a keyword"
+          :int (let [{:keys [min max]} props]
+                 (cond
+                   (and min max) (str "must be an integer from " min " to " max)
+                   min (str "must be an integer of at least " min)
+                   :else "must be an integer"))
+          := (str "must be " (pr-str (first children)))
+          :enum (str "must be one of " (str/join ", " (map pr-str children)))
+          :or (str/join " or " (distinct (map message children)))
+          :vector (str "must be a vector" (when (:min props) " that is not empty"))
+          (:map :map-of) "must be a map"
+          (:maybe :and) (message (first children))
+          (str "must match " (pr-str schema))))))
+
+(defn- invalid [path schema]
+  {:path path :problem :invalid :expected schema :message (message schema)})
+
 (declare problems)
 
 (defn- map-problems [props entries path value]
   (if-not (map? value)
-    [{:path path :problem :invalid :expected :map}]
+    [(invalid path :map)]
     (let [entries (for [[k & more] entries]
                     (if (map? (first more))
                       {:key k :props (first more) :schema (second more)}
@@ -30,10 +56,10 @@
       (concat
        (for [{k :key :keys [props]} entries
              :when (and (not (:optional props)) (not (contains? value k)))]
-         {:path (conj path k) :problem :missing})
+         {:path (conj path k) :problem :missing :message "is required"})
        (when (:closed props)
          (for [k (keys value) :when (not (contains? known k))]
-           {:path (conj path k) :problem :unknown-key}))
+           {:path (conj path k) :problem :unknown-key :message "is not a known key"}))
        (mapcat (fn [{k :key :keys [schema]}]
                  (when (contains? value k)
                    (problems schema (conj path k) (get value k))))
@@ -46,7 +72,7 @@
   (let [[type props children] (parts schema)
         leaf (fn [ok?]
                (when-not ok?
-                 [{:path path :problem :invalid :expected schema}]))]
+                 [(invalid path schema)]))]
     (case type
       :any nil
       :string (leaf (and (string? value) (in-range? props (count value))))
@@ -76,9 +102,5 @@
   "One line of text for a sequence of problems."
   [problems]
   (str/join "; "
-            (for [{:keys [path problem expected]} problems
-                  :let [at (if (seq path) (pr-str path) "options")]]
-              (case problem
-                :missing (str at " is required")
-                :unknown-key (str at " is not a known option")
-                :invalid (str at " must match " (pr-str expected))))))
+            (for [{:keys [path message]} problems]
+              (str (if (seq path) (pr-str path) "options") " " message))))

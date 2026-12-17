@@ -11,6 +11,22 @@ Newest interval first. The remaining work list is at the top.
 - No remote is configured. CI has not run on GitHub.
 - There is no license file.
 
+## Interval 17: messages for invalid options (2026-12-17)
+
+- Library: both
+- Objective: the error for an invalid option says what is expected, in words.
+- Acceptance: no message shows a pattern or a schema for an option. Every pattern
+  in an options schema has a text, and a test enforces it. Problems have the text
+  as data in `:message`. Malli gives the same text for a pattern. Values are still
+  not in the error.
+- Implemented: `:error/message` on the patterns, and texts for the other types in
+  the checker. Example: `[:repo] must be owner/name or host/owner/name`.
+- Verification: `bb ci` passes on both runtimes. 76 tests with 2801 assertions.
+- Open problems: for an option with alternatives the text repeats "must be".
+  Rules between options are still only in docstrings and their own errors.
+- Commit: merged to local `main`. Not pushed, because there is no remote.
+- Next: review of docstrings.
+
 ## Interval 16: README examples (2026-12-17)
 
 - Library: both

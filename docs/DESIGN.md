@@ -138,7 +138,10 @@ option turns it off.
 - `:type` identifies the library and `:kind` the category. Classification uses
   the exit status and stderr, and stdout where git explains a failure there. An
   unrecognized failure is `:command-failed`.
-- Problems with options name the key and the expected schema, not the value.
+- Each of the `:problems` with options has the key in `:path`, what is expected in
+  `:message`, and the schema in `:expected`. It does not have the value.
+- A pattern in a schema has its text in `:error/message`, which Malli also uses. A
+  test fails for a pattern without one.
 - Parsers check the form of ids, object types, percentages and other fixed values.
   Output in another form is `:parse-failed` and not data that looks correct. From
   an operation with `!`, this error can come after the change was made. Inspect

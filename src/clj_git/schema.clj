@@ -9,7 +9,8 @@
 
 (def Arg
   "Text for a process argument. It cannot contain a NUL character."
-  [:re "^[^\\x00]*$"])
+  [:re {:error/message "must be text without NUL characters"}
+   "^[^\\x00]*$"])
 
 (def Cwd
   "A directory. Git runs here."
@@ -44,7 +45,8 @@
 
 (def Oid
   "A full object id, SHA-1 or SHA-256."
-  [:re "^([0-9a-f]{40}|[0-9a-f]{64})$"])
+  [:re {:error/message "must be a full object id in lower case"}
+   "^([0-9a-f]{40}|[0-9a-f]{64})$"])
 
 ;; exec
 
@@ -78,11 +80,13 @@
 
 (def Rev
   "A revision such as \"HEAD~2\", a branch, a tag or an object id."
-  [:re "^(?!-)[^\\x00\\r\\n]+\\z"])
+  [:re {:error/message "must be a revision in one line, without a leading dash"}
+   "^(?!-)[^\\x00\\r\\n]+\\z"])
 
 (def SingleRev
   "A revision that names one object. Ranges and exclusions are not allowed."
-  [:and Rev [:re "^(?!\\^)(?!.*\\.\\.)(?!.*\\^[!@]\\z)(?!.*\\^-\\d*\\z)"]])
+  [:and Rev [:re {:error/message "must name one object, not a range"}
+             "^(?!\\^)(?!.*\\.\\.)(?!.*\\^[!@]\\z)(?!.*\\^-\\d*\\z)"]])
 
 (def CurrentBranchOptions (options))
 
@@ -125,7 +129,8 @@
 (def Path
   "A path. In an option it is literal, and either relative to the top of the
   work tree or absolute. In a result it is relative to the top."
-  [:re "^[^\\x00]+$"])
+  [:re {:error/message "must be a path that is not empty"}
+   "^[^\\x00]+$"])
 
 (def Paths
   "Paths that limit an operation. An empty vector is an error, because git would
@@ -267,7 +272,8 @@
 
 (def TreePath
   "A path from the top of the tree of a revision."
-  [:re "^(?!/|\\.{1,2}(/|\\z))[^\\x00]+\\z"])
+  [:re {:error/message "must be a path from the top of the tree, without a leading / or ./"}
+   "^(?!/|\\.{1,2}(/|\\z))[^\\x00]+\\z"])
 
 (def ShowFileOptions
   (options
@@ -347,7 +353,8 @@
 
 (def ConfigOptions
   (options
-   [:key {:optional true} [:re "^[A-Za-z0-9-]+(\\.[^\\x00\\n]*)?\\.[A-Za-z][A-Za-z0-9-]*\\z"]]))
+   [:key {:optional true} [:re {:error/message "must be a key with a section, such as user.name"}
+                           "^[A-Za-z0-9-]+(\\.[^\\x00\\n]*)?\\.[A-Za-z][A-Za-z0-9-]*\\z"]]))
 
 (def ConfigEntry
   "`:redacted?` is present, and true, when a credential was removed."
@@ -366,7 +373,8 @@
   (options
    [:path Path]
    [:bare? {:optional true} :boolean]
-   [:initial-branch {:optional true} [:re "^(?!-)[^\\x00\\s]+\\z"]]))
+   [:initial-branch {:optional true} [:re {:error/message "must be a name without white space that does not start with a dash"}
+                                      "^(?!-)[^\\x00\\s]+\\z"]]))
 
 (def Init
   (conj Repository [:created? :boolean]))
@@ -379,7 +387,8 @@
 
 (def Message
   "Text with at least one character that is not white space."
-  [:re "^[^\\x00]*[^\\x00\\s][^\\x00]*\\z"])
+  [:re {:error/message "must be text that is not blank"}
+   "^[^\\x00]*[^\\x00\\s][^\\x00]*\\z"])
 
 (def CommitOptions
   "`:message` is required unless `:amend?` is true."
@@ -391,7 +400,8 @@
 (def RefName
   "The name of a new or existing branch or tag. Git checks the rest of its
   rules."
-  [:re "^(?!-)[^\\x00\\s]+\\z"])
+  [:re {:error/message "must be a name without white space that does not start with a dash"}
+   "^(?!-)[^\\x00\\s]+\\z"])
 
 (def CreateBranchOptions
   (options
@@ -465,7 +475,8 @@
 
 (def RemoteName
   "The name of a configured remote, or a URL or path."
-  [:re "^(?!-)[^\\x00\\n]+\\z"])
+  [:re {:error/message "must be a name or URL that does not start with a dash"}
+   "^(?!-)[^\\x00\\n]+\\z"])
 
 (def CloneOptions
   (options
@@ -495,7 +506,8 @@
 (def PushRefspec
   "`main`, `refs/tags/v1` or `local:remote`. The forms that force (`+main`) or
   delete (`:main`) are not allowed."
-  [:re "^(?![-+:])[^\\x00\\s]+\\z"])
+  [:re {:error/message "must be a name or local:remote, without a leading + or : and without white space"}
+   "^(?![-+:])[^\\x00\\s]+\\z"])
 
 (def PushOptions
   (options
@@ -503,7 +515,8 @@
    [:refspecs [:vector {:min 1} PushRefspec]]
    [:set-upstream? {:optional true} :boolean]
    [:force-with-lease {:optional true}
-    [:map-of [:re "^(?!-)[^\\x00\\s:]+\\z"] Oid]]))
+    [:map-of [:re {:error/message "must be the name of a branch"}
+              "^(?!-)[^\\x00\\s:]+\\z"] Oid]]))
 
 (def PushedRef
   "`:reason` is present when `:result` is `:rejected`."
@@ -518,7 +531,8 @@
 (def PullOptions
   (options
    [:remote RemoteName]
-   [:branch [:re "^(?![-+])[^\\x00\\s:]+\\z"]]
+   [:branch [:re {:error/message "must be the name of one branch"}
+             "^(?![-+])[^\\x00\\s:]+\\z"]]
    [:fast-forward {:optional true} [:enum :allow :only :never]]))
 
 ;; Changes to the list of work trees
@@ -527,7 +541,8 @@
   "Either `:branch`, `:new-branch` or `:detach` is required. `:from` goes with
   `:new-branch`."
   (options
-   [:path [:and Path [:re "^(?!-)"]]]
+   [:path [:and Path [:re {:error/message "must not start with a dash"}
+                      "^(?!-)"]]]
    [:branch {:optional true} RefName]
    [:new-branch {:optional true} RefName]
    [:from {:optional true} SingleRev]
@@ -535,7 +550,8 @@
 
 (def RemoveWorktreeOptions
   (options
-   [:path [:and Path [:re "^(?!-)"]]]))
+   [:path [:and Path [:re {:error/message "must not start with a dash"}
+                      "^(?!-)"]]]))
 
 ;; Errors
 
