@@ -11,6 +11,30 @@ Newest interval first. The remaining work list is at the top.
 - No remote is configured. CI has not run on GitHub.
 - There is no license file.
 
+## Interval 19: errors of HTTP remotes (2026-12-17)
+
+- Library: clj-git
+- Objective: the errors of `clone!`, `fetch!`, `pull!` and `push!` for an HTTP
+  remote are tested with the real git, and not only with example messages.
+- Acceptance: each operation is tried with HTTP 401, 403, 404, 429, 500, 503, a
+  closed connection and a web page, with and without a password in the URL. The
+  `:kind` is right, the password is nowhere in the exception, and no ref, commit
+  or directory changed.
+- Implemented: `http_test.clj`, with a server on the loopback address. The test
+  needs no network and does not use credential helpers.
+- Found: when the URL is a web page, the error was `:command-failed`. It is now
+  `:remote-not-found`, as for a local path that is not a repository. The other
+  kinds were right, and no password was found.
+- Verification: `bb ci` passes on both runtimes and with the user configuration.
+  78 tests with 2945 assertions in each run. The case of the web page failed
+  before the change.
+- Open problems: git accepts an empty or one-line answer as a repository without
+  commits, so `clone!` then succeeds. SSH errors, apart from a refused connection,
+  are still only tested with example messages. Successful transfers are tested
+  with local paths, not over HTTP.
+- Commit: merged to local `main`. Not pushed, because there is no remote.
+- Next: a last review of both repositories.
+
 ## Interval 18: user configuration (2026-12-17)
 
 - Library: clj-git

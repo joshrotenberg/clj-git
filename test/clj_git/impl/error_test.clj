@@ -17,6 +17,7 @@
     "remote: Invalid username or token.\nfatal: Authentication failed for 'https://host/x/'" :access-denied
     "fatal: unable to access 'https://host/x/': The requested URL returned error: 403" :access-denied
     "remote: Repository not found.\nfatal: repository 'https://host/x/' not found" :remote-not-found
+    "fatal: https://host/x/info/refs not valid: is this a git repository?" :remote-not-found
     "ERROR: Repository not found.\nfatal: Could not read from remote repository." :remote-not-found
     "fatal: unable to access 'https://host/x/': Could not resolve host: host" :remote-unavailable
     "ssh: connect to host h port 22: Connection refused\nfatal: Could not read from remote repository." :remote-unavailable

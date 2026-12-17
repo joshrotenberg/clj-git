@@ -39,7 +39,7 @@
    [#"Not possible to fast-forward" :not-fast-forward]
    [#"cannot switch branch while|You have not concluded your" :operation-in-progress]
    [#"(?m)^(?:Author|Committer) identity unknown|empty ident name" :no-identity]
-   [#"does not appear to be a git repository|(?mi)^(?:fatal|error|remote): repository .*(?:does not exist|not found)" :remote-not-found]
+   [#"does not appear to be a git repository|info/refs not valid: is this a git repository|(?mi)^(?:fatal|error|remote): repository .*(?:does not exist|not found)" :remote-not-found]
    [#"Authentication failed|could not read (?:Username|Password)|Permission denied \(|Host key verification failed|returned error: 40[13]" :access-denied]
    [#"Could not read from remote repository|unable to access '|Could not resolve host|remote end hung up|early EOF" :remote-unavailable]
    [#"already exists and is not an empty directory|(?m)^fatal: '.*' already exists$" :already-exists]
