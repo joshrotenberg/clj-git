@@ -184,6 +184,18 @@ go back with `abort-merge!`.
 back. `stash!` returns nil when there is nothing to save. A stash that cannot be
 applied stays in the list.
 
+### Work trees
+
+```clojure
+(git/add-worktree! {:cwd "/work/app" :path "../app-fix" :new-branch "fix" :from "main"})
+;; => {:path "/work/app-fix" :branch "fix" :oid "..." :main? false ...}
+
+(git/remove-worktree! {:cwd "/work/app" :path "../app-fix"})
+```
+
+`remove-worktree!` refuses when there are changes or untracked files. It deletes
+files that git ignores, and keeps the branch.
+
 ### Remotes
 
 ```clojure
@@ -196,6 +208,14 @@ applied stays in the list.
 (git/push! {:cwd "/work/app" :remote "origin" :refspecs ["main"] :set-upstream? true})
 ;; => [{:from "refs/heads/main" :to "refs/heads/main" :result :created}]
 ```
+
+```clojure
+(git/pull! {:cwd "/work/app" :remote "origin" :branch "main"})
+;; => {:result :fast-forward :commit {...}}
+```
+
+`pull!` never rebases. When both sides have new commits it throws
+`:not-fast-forward`, unless `:fast-forward :allow` lets it merge.
 
 `push!` sends only what `:refspecs` names. It throws `:not-fast-forward` when the
 remote has other commits. `:updates` in the error data has the result for every

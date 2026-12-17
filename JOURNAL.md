@@ -4,14 +4,31 @@ Newest interval first. The remaining work list is at the top.
 
 ## Remaining work
 
-1. Mutations: create and remove work trees, pull.
-2. Contract review: generative tests for parsers and output contracts,
+1. Contract review: generative tests for parsers and output contracts,
    capability metadata, workflow examples.
 
 ## For the owner
 
 - No remote is configured. CI has not run on GitHub.
 - There is no license file.
+
+## Interval 11: work trees and pull (2026-12-17)
+
+- Library: clj-git
+- Objective: the last group of mutations in the brief.
+- Acceptance: work with changes is never removed. A pull does not rebase or make
+  a merge commit without a request. No branch appears that the caller did not
+  name. Errors leave refs and work trees as they were.
+- Implemented: `add-worktree!`, `remove-worktree!`, `pull!`.
+- Verification: `bb ci` passes on both runtimes. 63 tests with 1701 assertions
+  on temporary repositories.
+- Open problems: removing a work tree deletes ignored files, as git does. To
+  remove the main work tree is `:command-failed`. `pull!` does not say whether
+  the fetch or the merge failed, except through the kind of error.
+- Decisions: see the Remotes and Work trees sections of `docs/DESIGN.md`. There
+  is no operation to lock, move or prune work trees.
+- Commit: merged to local `main`. Not pushed, because there is no remote.
+- Next: the contract review for both libraries.
 
 ## Interval 10: clone, fetch and push (2026-12-17)
 

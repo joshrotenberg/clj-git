@@ -166,3 +166,60 @@
         {:refspecs ["--force"]}
         {:refspecs ["main"] :force? true}
         {:refspecs ["main"] :force-with-lease {"main" "HEAD"}}))))
+
+(deftest pull
+  (with-temp-dir [dir]
+    (let [[remote a b] (setup! dir)
+          pull! #(valid schema/Merge (git/pull! (apply opts b :remote "origin" :branch "main" %&)))
+          kind (fn [& more]
+                 (:kind (failure #(git/pull! (apply opts b :remote "origin" :branch "main" more)))))]
+      (repo/sh b "config" "pull.rebase" "true")
+      (is (= :up-to-date (:result (pull!))))
+      (repo/commit-file! a "f" "2\n" "two")
+      (repo/sh a "push" "-q" "origin" "main")
+      (let [{:keys [result commit]} (pull!)]
+        (is (= :fast-forward result))
+        (is (= (rev a "main") (:oid commit) (rev b "HEAD") (rev b "origin/main")))
+        (is (= "2\n" (slurp (io/file b "f")))))
+      (testing "both sides have new commits"
+        (repo/commit-file! a "g" "a\n" "three")
+        (repo/sh a "push" "-q" "origin" "main")
+        (repo/commit-file! b "h" "b\n" "from b")
+        (let [before (rev b "HEAD")]
+          (is (= :not-fast-forward (kind)))
+          (is (= before (rev b "HEAD")))
+          (is (= (rev a "main") (rev b "origin/main")) "the fetch stays")
+          (let [{:keys [result commit]} (pull! :fast-forward :allow)]
+            (is (= :merged result))
+            (is (= [before (rev a "main")] (:parents commit))))))
+      (testing "a conflict"
+        (repo/commit-file! a "f" "a\n" "a")
+        (repo/sh a "push" "-q" "origin" "main")
+        (repo/commit-file! b "f" "b\n" "b")
+        (let [before (rev b "HEAD")]
+          (is (= :conflict (kind :fast-forward :allow)))
+          (is (= ["f"] (map :path (:conflicted (git/status (opts b))))))
+          (is (= :conflict (kind)))
+          (git/abort-merge! (opts b))
+          (is (= [before ""] [(rev b "HEAD") (repo/sh b "status" "--porcelain")]))))
+      (testing "local changes in the way"
+        (repo/sh b "reset" "-q" "--hard" "HEAD~1")
+        (repo/sh b "reset" "-q" "--hard" "origin/main~1")
+        (repo/write! b "f" "dirty\n")
+        (is (= :would-overwrite (kind)))
+        (is (= "dirty\n" (slurp (io/file b "f")))))
+      (testing "a repository without commits"
+        (let [empty-repo (str (io/file dir "empty"))]
+          (.mkdir (io/file empty-repo))
+          (repo/init! empty-repo)
+          (is (= (rev a "main")
+                 (get-in (git/pull! (opts empty-repo :remote remote :branch "main"))
+                         [:commit :oid])))))
+      (is (= :unknown-revision (kind :branch "nope")))
+      (is (= :remote-not-found (kind :remote "nope")))
+      (are [more] (= :invalid-options (:kind (failure #(git/pull! (merge (opts b) more)))))
+        {}
+        {:remote "origin"}
+        {:remote "origin" :branch "+main"}
+        {:remote "origin" :branch "main:other"}
+        {:remote "origin" :branch "main" :rebase? true}))))

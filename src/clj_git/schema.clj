@@ -515,6 +515,28 @@
 
 (def Pushed [:vector PushedRef])
 
+(def PullOptions
+  (options
+   [:remote RemoteName]
+   [:branch [:re "^(?![-+])[^\\x00\\s:]+\\z"]]
+   [:fast-forward {:optional true} [:enum :allow :only :never]]))
+
+;; Changes to the list of work trees
+
+(def AddWorktreeOptions
+  "Either `:branch`, `:new-branch` or `:detach` is required. `:from` goes with
+  `:new-branch`."
+  (options
+   [:path [:and Path [:re "^(?!-)"]]]
+   [:branch {:optional true} RefName]
+   [:new-branch {:optional true} RefName]
+   [:from {:optional true} SingleRev]
+   [:detach {:optional true} SingleRev]))
+
+(def RemoveWorktreeOptions
+  (options
+   [:path [:and Path [:re "^(?!-)"]]]))
+
 ;; Errors
 
 (def ErrorKind

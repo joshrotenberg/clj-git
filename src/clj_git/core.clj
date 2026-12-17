@@ -347,6 +347,10 @@
   (let [result (apply git :tags opts (args/tags opts))]
     (parsed :tags result (parse/tags (:out result)))))
 
+(defn- worktrees* [op opts]
+  (let [result (apply git op opts (args/worktrees opts))]
+    (parsed op result (parse/worktrees (:out result)))))
+
 (defn worktrees
   "List the work trees of a repository. The main one is first, and the result is
   the same from all of them.
@@ -359,8 +363,7 @@
   {:malli/schema [:=> [:cat schema/WorktreesOptions] schema/Worktrees]}
   [opts]
   (error/check-options! :worktrees schema/WorktreesOptions opts)
-  (let [result (apply git :worktrees opts (args/worktrees opts))]
-    (parsed :worktrees result (parse/worktrees (:out result)))))
+  (worktrees* :worktrees opts))
 
 (defn remotes
   "List the remotes of a repository.
@@ -542,6 +545,11 @@
   (let [result (apply git :create-tag! opts (args/tag name))]
     (parsed :create-tag! result (first (parse/tags (:out result))))))
 
+(defn- merge* [op opts args]
+  (let [result (apply git op opts args)]
+    {:result (parsed op result (parse/merge-result (:out result)))
+     :commit (head-commit op opts)}))
+
 (defn merge!
   "Merge a revision into the current branch.
 
@@ -560,9 +568,7 @@
   {:malli/schema [:=> [:cat schema/MergeOptions] schema/Merge]}
   [opts]
   (error/check-options! :merge! schema/MergeOptions opts)
-  (let [result (apply git :merge! opts (args/merge-rev opts))]
-    {:result (parsed :merge! result (parse/merge-result (:out result)))
-     :commit (head-commit :merge! opts)}))
+  (merge* :merge! opts (args/merge-rev opts)))
 
 (defn abort-merge!
   "End a merge that is in progress, and go back to the state before it. Conflict
@@ -770,3 +776,64 @@
   [opts]
   (error/check-options! :push! schema/PushOptions opts)
   (update-refs! :push! opts (args/push opts) parse/pushed push-kind))
+
+(defn pull!
+  "Fetch one branch from a remote and merge it into the current branch.
+
+  - `:remote` name of a remote, or a URL (required)
+  - `:branch` branch of the remote (required)
+  - `:fast-forward` as in `merge!`, but the default is `:only`. Then this throws
+    `:not-fast-forward` when both sides have new commits.
+
+  Returns `:result` and `:commit` as `merge!` does. Never rebases, whatever
+  `pull.rebase` says. Throws the errors of `fetch!` and `merge!`. The fetched
+  commits stay after an error in the merge, and a conflict leaves the merge in
+  progress."
+  {:malli/schema [:=> [:cat schema/PullOptions] schema/Merge]}
+  [opts]
+  (error/check-options! :pull! schema/PullOptions opts)
+  (merge* :pull! opts (args/pull opts)))
+
+;; Work trees
+
+(defn add-worktree!
+  "Create a linked work tree in a new directory.
+
+  - `:path` the directory (required). A relative path starts at `:cwd`.
+  - `:branch` existing local branch to check out
+  - `:new-branch` branch to create, at `:from` (default: HEAD)
+  - `:detach` revision to check out without a branch
+
+  One of the last three is required. Returns the work tree as in `worktrees`.
+  Throws `:already-exists` for the directory or the new branch, `:branch-in-use`
+  when another work tree has the branch, or `:unknown-revision`."
+  {:malli/schema [:=> [:cat schema/AddWorktreeOptions] schema/Worktree]}
+  [{:keys [path branch cwd] :or {cwd "."} :as opts}]
+  (error/check-options! :add-worktree! schema/AddWorktreeOptions opts)
+  (when-let [[path message] (args/add-worktree-problem opts)]
+    (error/reject! :add-worktree! path message))
+  ;; For a name that only a remote has, git would create a local branch.
+  (when (and branch (nil? (resolve-rev* :add-worktree! opts (str "refs/heads/" branch))))
+    (throw (error/error :add-worktree! :unknown-revision
+                        (str "No local branch: " branch) {})))
+  (let [result (apply git :add-worktree! opts (args/add-worktree opts))
+        file (io/file path)
+        dir (.getCanonicalPath (if (.isAbsolute file) file (io/file cwd path)))]
+    (parsed :add-worktree! result
+            (some #(when (= dir (.getCanonicalPath (io/file (:path %)))) %)
+                  (worktrees* :add-worktree! opts)))))
+
+(defn remove-worktree!
+  "Remove a linked work tree and its directory. Its branch stays.
+
+  - `:path` the directory (required). A relative path starts at `:cwd`.
+
+  Files that git ignores are deleted with the directory. Throws
+  `:would-overwrite` when there are changes or untracked files, `:locked` for a
+  locked work tree, and `:path-not-found` when this is not a work tree of the
+  repository. Nothing is removed in these cases. Returns nil."
+  {:malli/schema [:=> [:cat schema/RemoveWorktreeOptions] :nil]}
+  [opts]
+  (error/check-options! :remove-worktree! schema/RemoveWorktreeOptions opts)
+  (apply git :remove-worktree! opts (args/remove-worktree opts))
+  nil)

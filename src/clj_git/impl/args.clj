@@ -260,3 +260,30 @@
             (sort force-with-lease))
       (conj "--" remote)
       (into refspecs)))
+
+(defn pull
+  "`--no-rebase` is first, because `pull.rebase` can change what a pull does."
+  [{:keys [remote branch fast-forward] :or {fast-forward :only}}]
+  ["-c" "i18n.commitEncoding=UTF-8" "pull" "--no-rebase" "--no-stat" "--no-edit"
+   "--commit" "--no-squash" "--no-recurse-submodules"
+   ({:allow "--ff" :only "--ff-only" :never "--no-ff"} fast-forward)
+   "--" remote branch])
+
+(defn add-worktree-problem
+  "Why the options do not name one thing to check out, as [path message], or nil."
+  [{:keys [from new-branch] :as opts}]
+  (let [given (filterv #(contains? opts %) [:branch :new-branch :detach])]
+    (cond
+      (empty? given) [[] "needs :branch, :new-branch or :detach"]
+      (next given) [[(second given)] (str "cannot be combined with " (first given))]
+      (and from (not new-branch)) [[:from] "needs :new-branch"])))
+
+(defn add-worktree [{:keys [path branch new-branch from detach] :or {from "HEAD"}}]
+  (into ["worktree" "add"]
+        (cond
+          new-branch ["-b" new-branch "--" path from]
+          detach ["--detach" "--" path detach]
+          :else ["--" path branch])))
+
+(defn remove-worktree [{:keys [path]}]
+  ["worktree" "remove" "--" path])

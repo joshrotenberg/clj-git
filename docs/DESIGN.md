@@ -61,6 +61,15 @@ process adds or removes a stash, so `stash-drop!` has no default.
 - Git can update some refs and reject others. That is an error, and `:updates`
   in its data has the result for every ref.
 - Submodules are not cloned or fetched.
+- `pull!` needs `:remote` and `:branch`, and `pull.rebase` does not apply. The
+  default `:fast-forward` is `:only`, because a merge commit should be a
+  decision.
+
+## Work trees
+
+- `add-worktree!` takes only local branches, as `switch!` does.
+- The path of a work tree is relative to `:cwd`, like the path of a new
+  repository. Other paths are relative to the top of the work tree.
 
 ## Paths
 
