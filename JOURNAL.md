@@ -15,7 +15,7 @@ Newest interval first. The remaining work list is at the top.
 
 - Library: clj-git
 - Objective: operations do what their docstrings say with any user configuration.
-- Acceptance: all tests also pass with a git configuration that sets about 60
+- Acceptance: all tests also pass with a git configuration that sets 75
   options that can change output or behavior. This run is part of `bb ci`.
 - Implemented: `test/user.gitconfig` and `bb test-config`. The arguments now fix
   the settings below.
