@@ -12,6 +12,14 @@
     "fatal: your current branch 'main' does not have any commits yet" :no-commits
     "fatal: pathspec ':(top,literal)a\nb' did not match any files" :path-not-found
     "fatal: something else" :command-failed
+    "git@host: Permission denied (publickey).\nfatal: Could not read from remote repository." :access-denied
+    "fatal: could not read Username for 'https://host': terminal prompts disabled" :access-denied
+    "remote: Invalid username or token.\nfatal: Authentication failed for 'https://host/x/'" :access-denied
+    "fatal: unable to access 'https://host/x/': The requested URL returned error: 403" :access-denied
+    "remote: Repository not found.\nfatal: repository 'https://host/x/' not found" :remote-not-found
+    "ERROR: Repository not found.\nfatal: Could not read from remote repository." :remote-not-found
+    "fatal: unable to access 'https://host/x/': Could not resolve host: host" :remote-unavailable
+    "ssh: connect to host h port 22: Connection refused\nfatal: Could not read from remote repository." :remote-unavailable
     "" :command-failed))
 
 (deftest summarizes-output

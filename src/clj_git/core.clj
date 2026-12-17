@@ -14,7 +14,8 @@
             [clj-git.impl.parse :as parse]
             [clj-git.impl.process :as process]
             [clj-git.impl.redact :as redact]
-            [clj-git.schema :as schema])
+            [clj-git.schema :as schema]
+            [clojure.string :as str])
   (:import [java.util Arrays Base64]))
 
 (defn- common [opts]
@@ -670,3 +671,102 @@
   (error/check-options! :stash-drop! schema/StashDropOptions opts)
   (git :stash-drop! opts "stash" "drop" "--quiet" (str index))
   nil)
+
+;; Remotes. ssh can ask a question on a terminal. `:timeout-ms` limits the wait.
+
+(defn clone!
+  "Copy a repository into a new directory.
+
+  - `:url` URL or path of the repository (required)
+  - `:path` directory for the copy (required). It can exist when it is empty.
+  - `:branch` branch or tag to check out (default: the remote's HEAD)
+  - `:depth` number of commits of history. Git ignores it for a local path, but
+    not for a `file://` URL.
+  - `:bare?` without a work tree
+
+  Relative paths start at `:cwd`. Submodules are not cloned. Returns the new
+  repository as in `repository`. Git removes the directory after an error, but
+  not after `:timeout`."
+  {:malli/schema [:=> [:cat schema/CloneOptions] schema/Repository]}
+  [{:keys [path cwd] :or {cwd "."} :as opts}]
+  (error/check-options! :clone! schema/CloneOptions opts)
+  ;; With an explicit directory, variables such as GIT_DIR do not apply.
+  (let [opts (assoc opts :cwd cwd)]
+    (apply git :clone! opts (args/clone opts))
+    (repository* :clone! (assoc opts :cwd (if (.isAbsolute (io/file path))
+                                            path
+                                            (str (io/file cwd path)))))))
+
+(defn- update-refs!
+  "Run a command that reports one result for each ref. Git updates the other refs
+  when it rejects one, so the error data has all results in `:updates`."
+  [op opts args parse kind]
+  (let [{:keys [out exit] :as result} (process/run op (assoc (common opts) :args args))
+        updates (parse out)
+        rejected (filter #(= :rejected (:result %)) updates)]
+    (cond
+      (seq rejected)
+      (throw (error/error op (kind rejected)
+                          (str "Rejected: "
+                               (str/join ", " (map (fn [{:keys [ref to reason]}]
+                                                     (cond-> (or ref to)
+                                                       reason (str " (" reason ")")))
+                                                   rejected)))
+                          (cond-> (assoc result :updates updates)
+                            (:cwd opts) (assoc :cwd (:cwd opts)))))
+
+      (not (zero? exit))
+      (throw (error/command-error
+              op (cond-> result (:cwd opts) (assoc :cwd (:cwd opts)))))
+
+      :else (parsed op result updates))))
+
+(defn fetch!
+  "Get commits and refs from a remote. Local branches and the work tree do not
+  change, unless a refspec names a local branch.
+
+  - `:remote` name of a remote, or a URL (required)
+  - `:refspecs` such as `[\"main\"]` (default: the configured ones)
+  - `:prune?` remove remote-tracking branches that do not exist on the remote
+    (default: the user's `fetch.prune`, or else false)
+
+  Returns the changed refs, each with `:ref`, `:result`, `:old-oid` and
+  `:new-oid`. Empty means that nothing changed. Submodules are not fetched.
+
+  Throws `:rejected` when git refuses to change a local ref. `:updates` in the
+  error data has the result for every ref. Also throws `:remote-not-found`,
+  `:remote-unavailable`, `:access-denied`, or `:unknown-revision` when the remote
+  does not have a ref."
+  {:malli/schema [:=> [:cat schema/FetchOptions] schema/Fetched]}
+  [opts]
+  (error/check-options! :fetch! schema/FetchOptions opts)
+  (update-refs! :fetch! opts (args/fetch opts) parse/fetched (constantly :rejected)))
+
+(defn- push-kind [rejected]
+  (if (every? #(contains? #{"fetch first" "non-fast-forward"} (:reason %)) rejected)
+    :not-fast-forward
+    :rejected))
+
+(defn push!
+  "Send branches or tags to a remote.
+
+  - `:remote` name of a remote, or a URL (required)
+  - `:refspecs` what to push (required), such as `[\"main\"]`, `[\"refs/tags/v1\"]`
+    or `[\"local:remote\"]`. The forms that force or delete are not allowed.
+  - `:set-upstream?` make the remote branches the upstreams (default: false)
+  - `:force-with-lease` map from a branch of the remote to the full id of the
+    commit that you expect there. Replaces that branch only when it still has
+    this commit.
+
+  Returns a map for each ref with `:from`, `:to` and `:result`. Tags are only
+  pushed when a refspec names them.
+
+  Throws `:not-fast-forward` when the remote has other commits, and `:rejected`
+  for other refusals, such as a hook or a lease. Other refs can be pushed
+  then: `:updates` in the error data has the result for every ref, with
+  `:reason`. After `:timeout` or `:remote-unavailable` the push can be complete.
+  Use `fetch!` before another attempt."
+  {:malli/schema [:=> [:cat schema/PushOptions] schema/Pushed]}
+  [opts]
+  (error/check-options! :push! schema/PushOptions opts)
+  (update-refs! :push! opts (args/push opts) parse/pushed push-kind))

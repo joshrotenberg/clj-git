@@ -39,6 +39,11 @@
    [#"Not possible to fast-forward" :not-fast-forward]
    [#"cannot switch branch while|You have not concluded your" :operation-in-progress]
    [#"(?m)^(?:Author|Committer) identity unknown|empty ident name" :no-identity]
+   [#"does not appear to be a git repository|(?mi)^(?:fatal|error|remote): repository .*(?:does not exist|not found)" :remote-not-found]
+   [#"Authentication failed|could not read (?:Username|Password)|Permission denied \(|Host key verification failed|returned error: 40[13]" :access-denied]
+   [#"Could not read from remote repository|unable to access '|Could not resolve host|remote end hung up|early EOF" :remote-unavailable]
+   [#"already exists and is not an empty directory" :already-exists]
+   [#"src refspec .* does not match any|find remote ref |Remote branch .* not found in upstream" :unknown-revision]
    [#"You have nothing to amend" :no-commits]
    [#"does not have any commits yet" :no-commits]
    [#"unknown revision|bad revision|Needed a single revision|[Nn]ot a valid object name|invalid reference|not something we can merge|Failed to resolve '"

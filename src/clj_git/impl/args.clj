@@ -237,3 +237,26 @@
   (-> ["stash" command]
       (cond-> staged? (conj "--index"))
       (conj (str index))))
+
+(defn clone [{:keys [url path branch depth bare?]}]
+  (-> ["clone" "--no-recurse-submodules"]
+      (cond->
+       branch (conj (str "--branch=" branch))
+       depth (conj (str "--depth=" depth))
+       bare? (conj "--bare"))
+      (conj "--" url path)))
+
+(defn fetch [{:keys [remote refspecs prune?]}]
+  (-> ["fetch" "--porcelain" "--no-recurse-submodules"]
+      (cond->
+       (some? prune?) (conj (if prune? "--prune" "--no-prune")))
+      (conj "--" remote)
+      (into refspecs)))
+
+(defn push [{:keys [remote refspecs set-upstream? force-with-lease]}]
+  (-> ["push" "--porcelain" "--no-follow-tags"]
+      (cond-> set-upstream? (conj "--set-upstream"))
+      (into (map (fn [[ref oid]] (str "--force-with-lease=" ref ":" oid)))
+            (sort force-with-lease))
+      (conj "--" remote)
+      (into refspecs)))

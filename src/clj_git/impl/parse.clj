@@ -483,3 +483,35 @@
           (vec (map-indexed (fn [i [oid subject date]]
                               {:index i :oid oid :subject subject :date date})
                             (partition 3 fields))))))))
+
+(defn fetched
+  "Lines of `git fetch --porcelain`: a flag, the old id, the new id and the ref."
+  [out]
+  (let [id #(when-not (re-matches #"0+" %) %)
+        updates (for [line (str/split-lines out) :when (not= "" line)]
+                  (when-let [[_ flag old new ref]
+                             (re-matches #"([ +\-t*!=]) ([0-9a-f]+) ([0-9a-f]+) (.+)" line)]
+                    {:ref ref
+                     :result ({" " :fast-forward "+" :forced "-" :pruned "t" :tag-updated
+                               "*" :created "!" :rejected "=" :up-to-date} flag)
+                     :old-oid (id old)
+                     :new-oid (id new)}))]
+    (when (every? some? updates)
+      (vec updates))))
+
+(defn pushed
+  "Lines of `git push --porcelain`: a flag, `from:to` and a summary, with tabs
+  between them. Hooks and other messages can add lines."
+  [out]
+  (into []
+        (keep (fn [line]
+                (when-let [[_ flag from to summary]
+                           (re-matches #"([ +\-*!=])\t([^\t:]*):([^\t]*)\t(.*)" line)]
+                  (cond-> {:from from
+                           :to to
+                           :result ({" " :fast-forward "+" :forced "-" :deleted
+                                     "*" :created "!" :rejected "=" :up-to-date} flag)}
+                    (= "!" flag) (assoc :reason
+                                        (or (second (re-find #"\((.*)\)\s*$" summary))
+                                            summary))))))
+        (str/split-lines out)))

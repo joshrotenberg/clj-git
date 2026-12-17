@@ -4,7 +4,7 @@ Newest interval first. The remaining work list is at the top.
 
 ## Remaining work
 
-1. Mutations: create and remove work trees, clone, fetch, pull, push.
+1. Mutations: create and remove work trees, pull.
 2. Contract review: generative tests for parsers and output contracts,
    capability metadata, workflow examples.
 
@@ -12,6 +12,28 @@ Newest interval first. The remaining work list is at the top.
 
 - No remote is configured. CI has not run on GitHub.
 - There is no license file.
+
+## Interval 10: clone, fetch and push (2026-12-17)
+
+- Library: clj-git
+- Objective: exchange commits with a remote repository.
+- Acceptance: the remote and the pushed refs are explicit. Nothing is forced or
+  deleted without a request. A partial result is visible. Credentials in a URL
+  do not appear in errors. Tests do not use the network.
+- Implemented: `clone!`, `fetch!`, `push!`, and the error kinds
+  `:remote-not-found`, `:remote-unavailable`, `:access-denied` and `:rejected`.
+- Verification: `bb ci` passes on both runtimes. 61 tests with 1555
+  assertions. The tests compare refs in local bare repositories before and after
+  each error, and use a closed local port for connection errors.
+- Open problems: `:access-denied` is only tested with example messages, because it
+  needs a server. ssh
+  can ask a question on a terminal, and only `:timeout-ms` limits that. After
+  `:timeout`, `clone!` can leave a partial directory.
+- Decisions: see the Remotes section of `docs/DESIGN.md`. There is no operation
+  to delete a remote branch, because the brief does not ask for one.
+- Commit: merged to local `main`. Not pushed, because there is no remote.
+- Next: labels, milestones, releases and workflow dispatch in clj-gh. Then work
+  trees and pull here.
 
 ## Interval 9: cherry-pick and stash (2026-12-17)
 

@@ -461,6 +461,60 @@
   (options
    [:index [:int {:min 0}]]))
 
+;; Remotes
+
+(def RemoteName
+  "The name of a configured remote, or a URL or path."
+  [:re "^(?!-)[^\\x00\\n]+\\z"])
+
+(def CloneOptions
+  (options
+   [:url RemoteName]
+   [:path Path]
+   [:branch {:optional true} RefName]
+   [:depth {:optional true} [:int {:min 1}]]
+   [:bare? {:optional true} :boolean]))
+
+(def FetchOptions
+  (options
+   [:remote RemoteName]
+   [:refspecs {:optional true} [:vector {:min 1} RefName]]
+   [:prune? {:optional true} :boolean]))
+
+(def FetchedRef
+  "`:old-oid` is nil for a new ref, and `:new-oid` is nil for a pruned one."
+  [:map
+   [:ref :string]
+   [:result [:enum :created :fast-forward :forced :pruned :tag-updated :up-to-date
+             :rejected]]
+   [:old-oid [:maybe Oid]]
+   [:new-oid [:maybe Oid]]])
+
+(def Fetched [:vector FetchedRef])
+
+(def PushRefspec
+  "`main`, `refs/tags/v1` or `local:remote`. The forms that force (`+main`) or
+  delete (`:main`) are not allowed."
+  [:re "^(?![-+:])[^\\x00\\s]+\\z"])
+
+(def PushOptions
+  (options
+   [:remote RemoteName]
+   [:refspecs [:vector {:min 1} PushRefspec]]
+   [:set-upstream? {:optional true} :boolean]
+   [:force-with-lease {:optional true}
+    [:map-of [:re "^(?!-)[^\\x00\\s:]+\\z"] Oid]]))
+
+(def PushedRef
+  "`:reason` is present when `:result` is `:rejected`."
+  [:map
+   [:from :string]
+   [:to :string]
+   [:result [:enum :created :fast-forward :forced :up-to-date :deleted :rejected]]
+   [:reason {:optional true} :string]])
+
+(def Pushed [:vector PushedRef])
+
 ;; Errors
 
 (def ErrorKind
@@ -485,6 +539,10 @@
    :not-fast-forward
    :operation-in-progress
    :no-identity
+   :remote-not-found
+   :remote-unavailable
+   :access-denied
+   :rejected
    :not-text
    :locked
    :command-failed])
@@ -503,4 +561,5 @@
    [:exit {:optional true} :int]
    [:out {:optional true} :string]
    [:err {:optional true} :string]
-   [:timeout-ms {:optional true} :int]])
+   [:timeout-ms {:optional true} :int]
+   [:updates {:optional true} [:or Pushed Fetched]]])

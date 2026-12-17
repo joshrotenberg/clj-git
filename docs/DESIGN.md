@@ -50,6 +50,18 @@ already, also stays in progress. The library does not skip or abort it.
 Stashes are addressed by `:index`, as git does. The number changes when another
 process adds or removes a stash, so `stash-drop!` has no default.
 
+## Remotes
+
+- `fetch!` and `push!` need `:remote`, and `push!` needs `:refspecs`. Git's
+  defaults depend on the branch and on several settings.
+- A plain refspec cannot force or delete. `:force-with-lease` needs the expected
+  commit. Without it, git compares with the remote-tracking branch, which a
+  fetch in the background can move.
+- `push.followTags` does not apply, so that the refspecs say what is pushed.
+- Git can update some refs and reject others. That is an error, and `:updates`
+  in its data has the result for every ref.
+- Submodules are not cloned or fetched.
+
 ## Paths
 
 Every path in an option or a result is relative to the top of the work tree,

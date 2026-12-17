@@ -184,6 +184,27 @@ go back with `abort-merge!`.
 back. `stash!` returns nil when there is nothing to save. A stash that cannot be
 applied stays in the list.
 
+### Remotes
+
+```clojure
+(git/clone! {:url "https://github.com/me/app.git" :path "/work/app"})
+
+(git/fetch! {:cwd "/work/app" :remote "origin" :prune? true})
+;; => [{:ref "refs/remotes/origin/main" :result :fast-forward
+;;      :old-oid "..." :new-oid "..."}]
+
+(git/push! {:cwd "/work/app" :remote "origin" :refspecs ["main"] :set-upstream? true})
+;; => [{:from "refs/heads/main" :to "refs/heads/main" :result :created}]
+```
+
+`push!` sends only what `:refspecs` names. It throws `:not-fast-forward` when the
+remote has other commits. `:updates` in the error data has the result for every
+ref, because git can push some of them. To replace a branch, use
+`:force-with-lease` with the commit that you expect on the remote.
+
+Authentication is git's own, through ssh or a credential helper. Git does not
+ask for a password on the terminal.
+
 ### Any git command
 
 `exec` runs a command that the library does not cover. Arguments are a vector
