@@ -7,7 +7,7 @@ Status: in development. The API can change. No version is published.
 
 ## Requirements
 
-- Git 2.41 or later
+- Git 2.41 or later. Tested with 2.54 and 2.56.
 - Babashka, or JVM Clojure 1.12 with Java 21 (the versions CI covers)
 
 The only dependency is `babashka.process`, which Babashka includes.
@@ -272,6 +272,20 @@ This is enough to list the operations with their options, without a registry:
    :doc (:doc (meta v))
    :contract (:malli/schema (meta v))})
 ```
+
+## Known limits
+
+- After `:timeout`, `:parse-failed` or `:remote-unavailable`, an operation with `!`
+  can have made its change. Read the state before you try again.
+- `diff`, `patch` and `show` replace bytes that are not UTF-8. `show-file` can
+  return them as Base64.
+- `stage!` with an ignored path in the list stages the other paths, and then throws.
+- The numbers of stashes change when another program adds or drops one.
+- `clone!` after `:timeout` can leave a part of the directory. When an HTTP server
+  sends an empty or one-line answer that is not from git, the result is an empty
+  repository and no error.
+- `remove-worktree!` also deletes ignored files.
+- `config` returns values as they are, with any secret that they contain.
 
 ## Examples
 
