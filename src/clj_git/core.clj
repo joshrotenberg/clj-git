@@ -762,7 +762,8 @@
 
   - `:remote` name of a remote, or a URL (required)
   - `:refspecs` what to push (required), such as `[\"main\"]`, `[\"refs/tags/v1\"]`
-    or `[\"local:remote\"]`. The forms that force or delete are not allowed.
+    or `[\"local:remote\"]`. The forms that force or delete are not allowed. When
+    a branch and a tag can have the same name, use `\"refs/heads/main\"`.
   - `:set-upstream?` make the remote branches the upstreams (default: false)
   - `:force-with-lease` map from a branch of the remote to the full id of the
     commit that you expect there. Replaces that branch only when it still has

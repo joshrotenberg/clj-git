@@ -277,6 +277,7 @@ that returns data, and also runs from a shell in the directory of clj-git:
 - [merge_preview.clj](examples/merge_preview.clj) reports the result of a merge
   without changing a branch:
   `bb examples/merge_preview.clj /work/app main feat/x`
+- An example with clj-gh, `branch_to_pr.clj`, is in the `examples` of clj-gh.
 
 ## More
 

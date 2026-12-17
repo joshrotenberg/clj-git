@@ -4,12 +4,21 @@ Newest interval first. The remaining work list is at the top.
 
 ## Remaining work
 
-1. An example with clj-gh, such as a pull request from the commits of a branch.
+1. Review of the whole API and the documentation before a first release.
 
 ## For the owner
 
 - No remote is configured. CI has not run on GitHub.
 - There is no license file.
+
+## Interval 15: with clj-gh (2026-12-17)
+
+- Library: both. The example and the report are in clj-gh, interval 14.
+- Implemented here: the docstring of `push!` says what to do when a branch and a
+  tag have the same name.
+- Verification: `bb ci` passes on both runtimes.
+- Commit: merged to local `main`. Not pushed, because there is no remote.
+- Next: review of the whole API and the documentation.
 
 ## Interval 14: workflow examples (2026-12-17)
 
