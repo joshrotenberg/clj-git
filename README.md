@@ -12,6 +12,10 @@ Status: in development. The API can change. No version is published.
 
 The only dependency is `babashka.process`, which Babashka includes.
 
+On the JVM, call `(shutdown-agents)` at the end of a program. Without it, the JVM
+exits about 60 seconds after the last call, because `babashka.process` reads the
+output on Clojure's agent threads. Babashka exits at once.
+
 ## Use
 
 Add the library from a local checkout, in `deps.edn` or `bb.edn`:
