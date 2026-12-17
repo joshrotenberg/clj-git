@@ -4,13 +4,32 @@ Newest interval first. The remaining work list is at the top.
 
 ## Remaining work
 
-1. Review of the whole API and the documentation before a first release.
+Plan for 0.1.0. There are no new features in it.
+
+1. Choose a license, and add it with a changelog.
+2. Choose how to publish. Proposal: git tags, and Clojars later.
+3. Review of the names, option keys and forms of results of the whole API.
+4. Run the suite with Git 2.41, the oldest version that the README names.
+5. Install the tag in an empty project on both runtimes, then publish the release.
 
 ## For the owner
 
 - The remote is `joshrotenberg/clj-git` on GitHub, since 2026-12-17.
-- CI has not run yet, so no test has run on Linux.
+- CI passes on Linux and macOS.
 - There is no license file.
+
+## Interval 22: known limits and the plan for 0.1.0 (2026-12-17)
+
+- Library: both
+- Objective: a user can read the limits without the journal.
+- Acceptance: the README has the limits that change what a user does, and the work
+  that remains is a list in order.
+- Implemented: "Known limits" in the README, and the list above.
+- Verification: `bb ci` passes locally, 79 tests with 2946 assertions. CI passed for
+  the interval before this one on Ubuntu and macOS, with Git 2.56.1.
+- Open problems: 2.41 comes from the documentation of Git and was never tested.
+- Commit: pull request.
+- Next: the decisions in the list above.
 
 ## Interval 21: end of a JVM program (2026-12-17)
 
