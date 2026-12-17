@@ -13,6 +13,11 @@
         :task (exec 'cognitect.test-runner.api/test)
         :exec-args {:dirs ["test"]}
         :org.babashka/cli {:coerce {:nses [:symbol] :vars [:symbol]}}}
+  test-config {:doc "Run the tests on Babashka with the user configuration in test/user.gitconfig."
+               :requires ([babashka.fs :as fs])
+               :task (shell {:extra-env {"CLJ_GIT_TEST_CONFIG"
+                                         (str (fs/absolutize "test/user.gitconfig"))}}
+                            "bb test")}
   jvm-test {:doc "Run the tests on JVM Clojure."
             :task (clojure "-M:test")}
   lint {:doc "Lint with clj-kondo. Warnings fail."
@@ -25,4 +30,5 @@
       :task (do (run 'fmt-check)
                 (run 'lint)
                 (run 'test)
+                (run 'test-config)
                 (run 'jvm-test))}}}

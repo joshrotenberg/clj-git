@@ -66,10 +66,14 @@
       (some (fn [[re kind]] (when (re-find re (str out)) kind)) out-patterns)
       :command-failed))
 
+(def ^:private rerere
+  "Notes that git prints about a conflict when `rerere.enabled` is true."
+  #"^(?:Recorded preimage for|Recorded resolution for|Resolved|Staged) '")
+
 (defn summary
   "The line of git output that best describes a failure."
   [{:keys [out err exit]}]
-  (let [lines (remove str/blank? (str/split-lines err))]
+  (let [lines (remove #(or (str/blank? %) (re-find rerere %)) (str/split-lines err))]
     (or (some #(second (re-find #"^(?:fatal|error): (.*)" %)) lines)
         (first lines)
         (some (fn [[re]] (re-find re (str out))) out-patterns)

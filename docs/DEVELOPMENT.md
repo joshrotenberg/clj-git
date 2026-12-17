@@ -7,7 +7,8 @@ bb ci
 ```
 
 This runs every check. The parts are `bb fmt-check`, `bb lint`, `bb test`
-(Babashka) and `bb jvm-test`. `bb fmt` formats the sources.
+(Babashka), `bb test-config` (the same tests with unusual git settings) and
+`bb jvm-test`. `bb fmt` formats the sources.
 
 ## Layout
 

@@ -7,7 +7,8 @@
            [java.nio.file.attribute FileAttribute]))
 
 (def env
-  {"GIT_CONFIG_GLOBAL" "/dev/null"
+  ;; `bb test-config` gives another file here.
+  {"GIT_CONFIG_GLOBAL" (or (System/getenv "CLJ_GIT_TEST_CONFIG") "/dev/null")
    "GIT_CONFIG_NOSYSTEM" "1"
    "GIT_AUTHOR_NAME" "Ada Author"
    "GIT_AUTHOR_EMAIL" "ada@example.com"

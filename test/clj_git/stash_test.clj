@@ -136,6 +136,18 @@
         (pop!)
         (is (str/starts-with? (repo/sh dir "status" "--porcelain" "-z") "M a"))
         (repo/sh dir "reset" "-q" "--hard"))
+      (testing "stash.index does not stage changes"
+        (repo/write! dir "b" "2\n")
+        (repo/sh dir "add" "b")
+        (stash!)
+        (is (nil? (git/stash-apply! (opts dir :env (assoc repo/env
+                                                          "GIT_CONFIG_COUNT" "1"
+                                                          "GIT_CONFIG_KEY_0" "stash.index"
+                                                          "GIT_CONFIG_VALUE_0" "true")))))
+        (is (= [[] ["b"]]
+               (map #(map :path %) ((juxt :staged :unstaged) (git/status (opts dir))))))
+        (repo/sh dir "reset" "-q" "--hard")
+        (git/stash-drop! (opts dir :index 0)))
       (testing "errors keep the stash"
         (repo/write! dir "a" "2\n")
         (let [saved (stash! :untracked? true)

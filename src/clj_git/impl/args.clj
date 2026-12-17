@@ -20,12 +20,11 @@
   [{:keys [rev all? limit skip paths follow? first-parent? merges since until
            author grep]}]
   (-> ["log" "-z" (str "--format=tformat:" commit-format) "--encoding=UTF-8"
-       "--no-show-signature"]
+       "--no-show-signature" (if follow? "--follow" "--no-follow")]
       (cond->
        all? (conj "--all")
        limit (conj (str "--max-count=" limit))
        skip (conj (str "--skip=" skip))
-       follow? (conj "--follow")
        first-parent? (conj "--first-parent")
        (= :only merges) (conj "--merges")
        (= :none merges) (conj "--no-merges")
@@ -234,9 +233,7 @@
    "--format=tformat:%H%x00%gs%x00%cI"])
 
 (defn stash-apply [command {:keys [index staged?] :or {index 0}}]
-  (-> ["stash" command]
-      (cond-> staged? (conj "--index"))
-      (conj (str index))))
+  ["stash" command (if staged? "--index" "--no-index") (str index)])
 
 (defn clone [{:keys [url path branch depth bare?]}]
   (-> ["clone" "--no-recurse-submodules"]
@@ -246,8 +243,13 @@
        bare? (conj "--bare"))
       (conj "--" url path)))
 
-(defn fetch [{:keys [remote refspecs prune?]}]
-  (-> ["fetch" "--porcelain" "--no-recurse-submodules"]
+(defn fetch
+  "Without `--show-forced-updates`, `fetch.showForcedUpdates` can make git replace a
+  local branch that has other commits. Without `--no-prune-tags`,
+  `fetch.pruneTags` can make it delete local tags."
+  [{:keys [remote refspecs prune?]}]
+  (-> ["fetch" "--porcelain" "--no-recurse-submodules" "--show-forced-updates"
+       "--no-prune-tags"]
       (cond->
        (some? prune?) (conj (if prune? "--prune" "--no-prune")))
       (conj "--" remote)

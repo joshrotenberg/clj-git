@@ -738,7 +738,7 @@
   - `:remote` name of a remote, or a URL (required)
   - `:refspecs` such as `[\"main\"]` (default: the configured ones)
   - `:prune?` remove remote-tracking branches that do not exist on the remote
-    (default: the user's `fetch.prune`, or else false)
+    (default: the user's `fetch.prune`, or else false). Tags always stay.
 
   Returns the changed refs, each with `:ref`, `:result`, `:old-oid` and
   `:new-oid`. Empty means that nothing changed. Submodules are not fetched.

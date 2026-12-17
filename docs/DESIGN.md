@@ -105,8 +105,13 @@ option or a path.
 
 Options that are not given follow the user's git configuration where it changes
 which items are reported, such as `status.showUntrackedFiles`. Configuration
-cannot change the form of a result. Rename detection is always on unless an
-option turns it off.
+cannot change the form of a result, and cannot do what an option of the function
+asks for, such as `log.follow`. It also cannot make `fetch!` replace a local
+branch or delete a local tag. Rename detection is always on unless an option
+turns it off.
+
+`bb test-config` runs all tests with the settings in `test/user.gitconfig`. Add a
+setting there when it can change what an operation does.
 
 ## Credentials
 

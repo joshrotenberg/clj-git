@@ -1,0 +1,107 @@
+; Settings that people use and that can change what git does or prints. The tests
+; also run with this file as the user's configuration (bb test-config), because an
+; operation must do what its docstring says for everyone.
+;
+; Not here, because a docstring says that they apply: merge.ff and
+; branch.autoSetupMerge. Not here either: i18n.commitEncoding, because the tests
+; create commits with git directly.
+[color]
+	ui = always
+[column]
+	ui = always
+[core]
+	quotePath = true
+	abbrev = 5
+	commentChar = ";"
+	pager = false
+[commit]
+	cleanup = strip
+	verbose = true
+	status = true
+[merge]
+	log = true
+	conflictStyle = diff3
+	stat = true
+[pull]
+	rebase = true
+	ff = false
+[fetch]
+	prune = true
+	pruneTags = true
+	output = compact
+	showForcedUpdates = false
+	recurseSubmodules = true
+[push]
+	default = nothing
+	followTags = true
+	autoSetupRemote = true
+	useForceIfIncludes = true
+[branch]
+	sort = -committerdate
+[tag]
+	sort = -version:refname
+[log]
+	showSignature = true
+	follow = true
+	date = relative
+	decorate = full
+	abbrevCommit = true
+	diffMerges = combined
+	mailmap = true
+[format]
+	pretty = oneline
+	signOff = true
+[diff]
+	noprefix = true
+	mnemonicPrefix = true
+	renames = copies
+	context = 0
+	orderFile = /dev/null
+	interHunkContext = 9
+	algorithm = histogram
+	colorMoved = zebra
+	submodule = log
+	suppressBlankEmpty = true
+	wordDiff = color
+	relative = true
+[status]
+	short = true
+	branch = true
+	showStash = true
+	relativePaths = true
+	renames = copies
+	aheadBehind = false
+	submoduleSummary = true
+[stash]
+	index = true
+	showPatch = true
+	showStat = true
+	showIncludeUntracked = true
+[grep]
+	patternType = perl
+[i18n]
+	logOutputEncoding = ISO-8859-1
+[advice]
+	detachedHead = false
+	statusHints = false
+	mergeConflict = false
+	skippedCherryPicks = false
+	pushNonFastForward = false
+	addIgnoredFile = false
+	diverging = false
+[worktree]
+	guessRemote = true
+[checkout]
+	defaultRemote = origin
+	guess = true
+[rerere]
+	enabled = true
+	autoUpdate = true
+[add]
+	ignoreErrors = true
+[submodule]
+	recurse = true
+[user]
+	useConfigOnly = true
+[init]
+	defaultBranch = odd

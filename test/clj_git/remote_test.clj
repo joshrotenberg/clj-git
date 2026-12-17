@@ -105,6 +105,27 @@
         {:remote "origin" :refspecs []}
         {:remote "origin" :refspecs ["--prune"]}))))
 
+(deftest fetch-with-user-configuration
+  (with-temp-dir [dir]
+    (let [[remote a b] (setup! dir)
+          old (rev a "main")]
+      (repo/commit-file! a "f" "2\n" "two")
+      (repo/sh a "push" "-q" "origin" "main")
+      (git/fetch! (opts b :remote "origin"))
+      (repo/sh a "push" "-q" "--force" "origin" (str old ":main"))
+      (testing "a commit that only a local branch has"
+        (repo/sh b "config" "fetch.showForcedUpdates" "false")
+        (repo/sh b "branch" "mine" "origin/main")
+        (is (= :rejected
+               (:kind (failure #(git/fetch! (opts b :remote remote :refspecs ["main:mine"]))))))
+        (is (= (rev a "main") (rev b "mine")))
+        (is (= [:forced] (map :result (git/fetch! (opts b :remote "origin"))))))
+      (testing "a tag that only exists here"
+        (repo/sh b "config" "fetch.pruneTags" "true")
+        (repo/sh b "tag" "local")
+        (is (= [] (git/fetch! (opts b :remote "origin" :prune? true))))
+        (is (= "local" (repo/sh b "tag")))))))
+
 (deftest push
   (with-temp-dir [dir]
     (let [[remote a b] (setup! dir)

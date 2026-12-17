@@ -11,12 +11,12 @@
   (let [args #(vec (drop 5 (args/log %)))]
     (is (= ["log" "-z"] (take 2 (args/log {}))))
     (are [opts expected] (= expected (args opts))
-      {} ["--"]
-      {:rev "a..b" :limit 0 :skip 2} ["--max-count=0" "--skip=2" "a..b" "--"]
+      {} ["--no-follow" "--"]
+      {:rev "a..b" :limit 0 :skip 2} ["--no-follow" "--max-count=0" "--skip=2" "a..b" "--"]
       {:all? true :follow? true :first-parent? true :merges :none :paths ["p"]}
-      ["--all" "--follow" "--first-parent" "--no-merges" "--" ":(top,literal)p"]
+      ["--follow" "--all" "--first-parent" "--no-merges" "--" ":(top,literal)p"]
       {:since "-x" :until "u" :author "--a" :grep "g h" :merges :only}
-      ["--merges" "--since=-x" "--until=u" "--author=--a" "--grep=g h" "--"])))
+      ["--no-follow" "--merges" "--since=-x" "--until=u" "--author=--a" "--grep=g h" "--"])))
 
 (deftest status
   (let [base ["--no-optional-locks" "status" "--porcelain=v2" "-z" "--branch"]]

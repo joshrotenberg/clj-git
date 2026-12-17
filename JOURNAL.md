@@ -11,6 +11,35 @@ Newest interval first. The remaining work list is at the top.
 - No remote is configured. CI has not run on GitHub.
 - There is no license file.
 
+## Interval 18: user configuration (2026-12-17)
+
+- Library: clj-git
+- Objective: operations do what their docstrings say with any user configuration.
+- Acceptance: all tests also pass with a git configuration that sets about 60
+  options that can change output or behavior. This run is part of `bb ci`.
+- Implemented: `test/user.gitconfig` and `bb test-config`. The arguments now fix
+  the settings below.
+- Found, each confirmed by a failing test before the change:
+  - With `fetch.showForcedUpdates=false`, `fetch!` with a refspec such as
+    `main:mine` replaced a local branch that had other commits. It should throw
+    `:rejected`. Forced updates were also reported as `:fast-forward`.
+  - With `fetch.pruneTags=true`, `fetch!` with `:prune?` deleted tags that only
+    existed locally.
+  - With `stash.index=true`, `stash-apply!` and `stash-pop!` staged changes without
+    `:staged?`.
+  - With `log.follow=true`, `log` followed renames without `:follow?`.
+  - With `rerere.enabled=true`, the message of a conflict was a note about rerere.
+    The `:kind` was correct.
+- Verification: `bb ci` passes on both runtimes and with the configuration. 77
+  tests with 2813 assertions in each run.
+- Open problems: settings that are not in the file are not tested, such as those
+  of one remote or branch. `merge.ff`, `branch.autoSetupMerge`, signing and hooks
+  apply on purpose, and the docstrings say so.
+- Decisions: tags are never pruned, also when the user configured it, because the
+  function does not say that it deletes them.
+- Commit: merged to local `main`. Not pushed, because there is no remote.
+- Next: the same review for clj-gh, with the configuration and environment of gh.
+
 ## Interval 17: messages for invalid options (2026-12-17)
 
 - Library: both
