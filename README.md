@@ -177,7 +177,9 @@ go back with `abort-merge!`.
 (git/stash! {:cwd "/work/app" :message "half done" :untracked? true})
 ;; => {:index 0 :oid "..." :subject "On main: half done" :date "2026-12-17T..."}
 (git/stashes {:cwd "/work/app"})
-(git/stash-pop! {:cwd "/work/app"})
+(git/stash-pop! {:cwd "/work/app"})               ; apply and remove the newest
+(git/stash-apply! {:cwd "/work/app" :index 1})    ; apply and keep
+(git/stash-drop! {:cwd "/work/app" :index 1})     ; remove
 ```
 
 `cherry-pick!` stops at a conflict in the same way. `abort-cherry-pick!` goes
