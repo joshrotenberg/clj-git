@@ -1,0 +1,39 @@
+# Development
+
+Needs `git`, `bb`, the Clojure CLI and `clj-kondo` on the path.
+
+```bash
+bb ci
+```
+
+This runs every check. The parts are `bb fmt-check`, `bb lint`, `bb test`
+(Babashka) and `bb jvm-test`. `bb fmt` formats the sources.
+
+## Layout
+
+| Path | Content |
+|---|---|
+| `src/clj_git/core.clj` | Public API |
+| `src/clj_git/schema.clj` | Contracts as data |
+| `src/clj_git/impl/process.clj` | Process execution |
+| `src/clj_git/impl/error.clj` | Error construction and classification |
+| `src/clj_git/impl/check.clj` | Option checking |
+| `src/clj_git/impl/parse.clj` | Pure parsers |
+| `test/clj_git/test_repo.clj` | Temporary repositories |
+
+## Tests
+
+Tests run against temporary repositories and need no network. They pass
+`clj-git.test-repo/env` in `:env`, which replaces the user's git configuration
+and fixes the author and dates.
+
+Set up state with `repo/sh`, which runs git directly, and verify with it too.
+That way a test does not depend on the library to check itself.
+
+JVM Clojure imports `java.lang` into every namespace and Babashka does not
+report the conflict, so run both suites.
+
+## Workflow
+
+Work on a branch with conventional commit messages. `bb ci` must pass before a
+merge to `main`. Record the change in [JOURNAL.md](../JOURNAL.md).

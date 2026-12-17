@@ -1,0 +1,88 @@
+(ns clj-git.core
+  "Git as data. Each operation takes one options map and returns plain Clojure
+  data, or throws an `ex-info` whose data matches `clj-git.schema/ErrorData`.
+
+  Every operation accepts these options:
+
+  - `:cwd` directory to run in (default: the directory of this process)
+  - `:env` map of environment variables to add
+  - `:program` git executable (default: \"git\")
+  - `:timeout-ms` stop git after this long (default: no limit)"
+  (:require [clj-git.impl.error :as error]
+            [clj-git.impl.parse :as parse]
+            [clj-git.impl.process :as process]
+            [clj-git.schema :as schema]))
+
+(defn- common [opts]
+  (select-keys opts [:cwd :env :program :timeout-ms]))
+
+(defn- git [op opts & args]
+  (process/run-ok op (assoc (common opts) :args (vec args))))
+
+(defn- parsed [op result value]
+  (if (some? value)
+    value
+    (throw (error/error op :parse-failed "Unexpected output from git" result))))
+
+(defn error-data
+  "The structured data of an exception thrown by this library, or nil for any
+  other exception."
+  [e]
+  (let [data (ex-data e)]
+    (when (= :clj-git/error (:type data)) data)))
+
+(defn exec
+  "Run any git command. This is the low-level escape hatch.
+
+  - `:args` vector of arguments, passed without a shell (required)
+  - `:in` text for standard input
+  - `:check?` throw when the exit status is not zero (default true)
+
+  Returns `{:args :exit :out :err}`."
+  {:malli/schema [:=> [:cat schema/ExecOptions] schema/ExecResult]}
+  [opts]
+  (error/check-options! :exec schema/ExecOptions opts)
+  (let [run (if (:check? opts true) process/run-ok process/run)]
+    (run :exec (assoc (common opts) :args (:args opts) :in (:in opts)))))
+
+(defn- repository* [op opts]
+  (let [result (git op opts "rev-parse" "--path-format=absolute"
+                    "--git-dir" "--git-common-dir" "--is-bare-repository"
+                    "--is-inside-work-tree" "--show-object-format")
+        repo (parsed op result (parse/repository (:out result)))
+        root (when (:inside-work-tree? repo)
+               (parse/chomp (:out (git op opts "rev-parse"
+                                       "--path-format=absolute"
+                                       "--show-toplevel"))))]
+    (-> repo
+        (dissoc :inside-work-tree?)
+        (assoc :root root))))
+
+(defn repository
+  "Describe the repository that contains `:cwd`.
+
+  Returns a map:
+
+  - `:root` top directory of the work tree, or nil when `:cwd` is not in one
+    (a bare repository or a git directory)
+  - `:git-dir` git directory of this work tree
+  - `:common-dir` git directory shared by all work trees
+  - `:bare?`, `:linked-worktree?`
+  - `:object-format` `:sha1` or `:sha256`
+
+  Throws `:not-a-repository` outside a repository. See `discover`."
+  {:malli/schema [:=> [:cat schema/RepositoryOptions] schema/Repository]}
+  [opts]
+  (error/check-options! :repository schema/RepositoryOptions opts)
+  (repository* :repository opts))
+
+(defn discover
+  "Like `repository`, but return nil when `:cwd` is not in a repository."
+  {:malli/schema [:=> [:cat schema/RepositoryOptions] [:maybe schema/Repository]]}
+  [opts]
+  (error/check-options! :discover schema/RepositoryOptions opts)
+  (try
+    (repository* :discover opts)
+    (catch clojure.lang.ExceptionInfo e
+      (when-not (= :not-a-repository (:kind (error-data e)))
+        (throw e)))))

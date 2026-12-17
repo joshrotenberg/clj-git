@@ -1,0 +1,88 @@
+# clj-git
+
+Git as data, for Babashka and JVM Clojure. clj-git runs the `git` command and
+returns plain Clojure maps, vectors and strings.
+
+Status: in development. The API can change. No version is published.
+
+## Requirements
+
+- Git 2.41 or later
+- Babashka, or JVM Clojure 1.12 with Java 21 (the versions CI covers)
+
+The only dependency is `babashka.process`, which Babashka includes.
+
+## Use
+
+Add the library from a local checkout, in `deps.edn` or `bb.edn`:
+
+```clojure
+{:deps {clj-git/clj-git {:local/root "../clj-git"}}}
+```
+
+```clojure
+(require '[clj-git.core :as git])
+
+(git/repository {:cwd "/work/app/src"})
+;; => {:root "/work/app"
+;;     :git-dir "/work/app/.git"
+;;     :common-dir "/work/app/.git"
+;;     :bare? false
+;;     :linked-worktree? false
+;;     :object-format :sha1}
+
+(git/discover {:cwd "/tmp"})
+;; => nil
+```
+
+Every operation takes one map. These options are common to all of them:
+
+| Option | Meaning | Default |
+|---|---|---|
+| `:cwd` | Directory to run in | The directory of this process |
+| `:env` | Environment variables to add | None |
+| `:program` | Git executable | `"git"` |
+| `:timeout-ms` | Stop git after this long | No limit |
+
+### Any git command
+
+`exec` runs a command that the library does not cover. Arguments are a vector
+and no shell is involved.
+
+```clojure
+(git/exec {:cwd "/work/app" :args ["rev-parse" "HEAD"]})
+;; => {:args ["rev-parse" "HEAD"] :exit 0 :out "9fceb02...\n" :err ""}
+```
+
+It throws when git fails. With `:check? false` it returns the failed result.
+
+### Errors
+
+A failed operation throws an `ex-info`. `error-data` returns its data, or nil
+for an exception from elsewhere.
+
+```clojure
+(try
+  (git/repository {:cwd "/tmp"})
+  (catch Exception e
+    (:kind (git/error-data e))))
+;; => :not-a-repository
+```
+
+The data is EDN. `:kind` is one of the keywords in `clj-git.schema/ErrorKind`.
+When git ran, the data also has `:args`, `:exit`, `:out` and `:err`.
+
+### Contracts
+
+`clj-git.schema` holds Malli schemas as plain data. Public functions refer to
+them in `:malli/schema` metadata. The library does not depend on Malli.
+
+```clojure
+(:malli/schema (meta #'git/repository))
+```
+
+## More
+
+- [docs/DESIGN.md](docs/DESIGN.md): API conventions
+- [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md): layout and checks
+- [JOURNAL.md](JOURNAL.md): development history and remaining work
