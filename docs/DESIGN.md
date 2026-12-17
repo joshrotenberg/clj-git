@@ -139,6 +139,10 @@ option turns it off.
   the exit status and stderr, and stdout where git explains a failure there. An
   unrecognized failure is `:command-failed`.
 - Problems with options name the key and the expected schema, not the value.
+- Parsers check the form of ids, object types, percentages and other fixed values.
+  Output in another form is `:parse-failed` and not data that looks correct. From
+  an operation with `!`, this error can come after the change was made. Inspect
+  the repository before another attempt.
 
 ## Contracts
 

@@ -8,19 +8,33 @@
   [s]
   (if (str/ends-with? s "\n") (subs s 0 (dec (count s))) s))
 
+(defn- oid? [s]
+  (boolean (and s (re-matches #"[0-9a-f]{40}|[0-9a-f]{64}" s))))
+
+(def ^:private object-type
+  {"commit" :commit "tree" :tree "blob" :blob "tag" :tag})
+
+(defn- all-valid
+  "`items` as a vector, or nil when one of them is nil."
+  [items]
+  (let [items (vec items)]
+    (when (every? some? items) items)))
+
 (defn repository
   "Parse `rev-parse` output with one line each for the git directory, common
   directory, bare flag, work tree flag and object format."
   [out]
   (let [lines (str/split (chomp out) #"\n" -1)]
     (when (= 5 (count lines))
-      (let [[git-dir common-dir bare inside object-format] lines]
-        {:git-dir git-dir
-         :common-dir common-dir
-         :bare? (= "true" bare)
-         :inside-work-tree? (= "true" inside)
-         :linked-worktree? (not= git-dir common-dir)
-         :object-format (keyword object-format)}))))
+      (let [[git-dir common-dir bare inside object-format] lines
+            flag? #{"true" "false"}]
+        (when (and (flag? bare) (flag? inside) (#{"sha1" "sha256"} object-format))
+          {:git-dir git-dir
+           :common-dir common-dir
+           :bare? (= "true" bare)
+           :inside-work-tree? (= "true" inside)
+           :linked-worktree? (not= git-dir common-dir)
+           :object-format (keyword object-format)})))))
 
 (defn symbolic-ref
   "The branch name in `symbolic-ref HEAD` output."
@@ -28,18 +42,24 @@
   (str/replace-first (chomp out) #"^refs/heads/" ""))
 
 (defn resolved-rev
-  "Parse one `cat-file --batch-check` answer. Nil when the object is missing or
-  its abbreviated name is ambiguous."
+  "Parse one `cat-file --batch-check` answer. `:missing` when there is no such
+  object, its abbreviated name is ambiguous, or it is the commit of a submodule
+  and not in this repository."
   [out]
-  (when-let [[_ oid type] (re-matches #"([0-9a-f]{40,64}) (commit|tree|blob|tag) \d+\n" out)]
-    {:oid oid :type (keyword type)}))
+  (if (re-matches #"(?s).* (?:missing|ambiguous|submodule)\n" out)
+    :missing
+    (when-let [[_ oid type] (re-matches #"([0-9a-f]+) (commit|tree|blob|tag) \d+\n" out)]
+      (when (oid? oid)
+        {:oid oid :type (object-type type)}))))
 
 (defn tree-and-blob
   "The ids of a tree and a blob from a `cat-file --batch-check` answer to two
-  names. An id is nil when the name is missing or names another type."
+  names. An id is nil when the name is missing or names another type. A path in
+  the answer can contain newlines."
   [out]
-  (let [[_ tree blob] (re-matches #"(?s)(?:([0-9a-f]{40,64}) tree \d+|[^\n]*)\n(?:([0-9a-f]{40,64}) blob \d+\n|.*)" out)]
-    [tree blob]))
+  (when (re-matches #"(?s)[^\n]* (?:missing|ambiguous|submodule|\d+)\n.* (?:missing|ambiguous|submodule|\d+)\n" out)
+    (let [[_ tree blob] (re-matches #"(?s)(?:([0-9a-f]{40,64}) tree \d+|[^\n]*)\n(?:([0-9a-f]{40,64}) blob \d+\n|.*)" out)]
+      [tree blob])))
 
 (defn- nul-terminated
   "Split text into the fields that end in NUL. Nil when the last one does not."
@@ -50,14 +70,16 @@
 (defn- commit
   [[oid tree parents an ae ad cn ce cd subject message]]
   (let [person (fn [name email date]
-                 {:name name :email email :date (when-not (= "" date) date)})]
-    {:oid oid
-     :tree tree
-     :parents (if (= "" parents) [] (str/split parents #" "))
-     :author (person an ae ad)
-     :committer (person cn ce cd)
-     :subject subject
-     :message (chomp message)}))
+                 {:name name :email email :date (when-not (= "" date) date)})
+        parents (if (= "" parents) [] (str/split parents #" "))]
+    (when (every? oid? (list* oid tree parents))
+      {:oid oid
+       :tree tree
+       :parents parents
+       :author (person an ae ad)
+       :committer (person cn ce cd)
+       :subject subject
+       :message (chomp message)})))
 
 (defn log
   "Parse `git log -z` output in the format of `args/log`. Commit messages cannot
@@ -65,7 +87,7 @@
   [out]
   (when-let [fields (nul-terminated out)]
     (when (zero? (mod (count fields) 11))
-      (mapv commit (partition 11 fields)))))
+      (all-valid (map commit (partition 11 fields))))))
 
 (def ^:private change-status
   {\M :modified \T :type-changed \A :added \D :deleted \R :renamed \C :copied})
@@ -78,6 +100,12 @@
    "DU" :deleted-by-us
    "AA" :both-added
    "UU" :both-modified})
+
+(defn- similarity
+  "A percentage as a number, or nil."
+  [s]
+  (when-let [n (some-> s parse-long)]
+    (when (<= 0 n 100) n)))
 
 (defn- fields
   "Split a record into `n` fields. The last field keeps its spaces."
@@ -102,7 +130,10 @@
                          (when (#{:renamed :copied} kind) origin))))
         staged (entry x)
         unstaged (entry y)]
-    (when (and (or staged (= \. x)) (or unstaged (= \. y)))
+    (when (and (not= "" path)
+               (not= "" (:orig-path origin))
+               (or staged (= \. x))
+               (or unstaged (= \. y)))
       (cond-> status
         staged (update :staged conj staged)
         unstaged (update :unstaged conj unstaged)))))
@@ -112,7 +143,7 @@
     (case k
       "branch.oid" (if (= "(initial)" v)
                      (assoc-in status [:branch :unborn?] true)
-                     (assoc-in status [:branch :oid] v))
+                     (when (oid? v) (assoc-in status [:branch :oid] v)))
       "branch.head" (if (= "(detached)" v)
                       (assoc-in status [:branch :detached?] true)
                       (assoc-in status [:branch :name] v))
@@ -134,18 +165,18 @@
            (with (add-changes status xy path (submodule sub) nil)))
       \2 (when-let [[_ xy sub _ _ _ _ _ score path] (fields record 10)]
            (when-let [origin (first more)]
-             (when-let [similarity (parse-long (subs score 1))]
+             (when-let [similarity (similarity (second (re-matches #"[RC](\d+)" score)))]
                (when-let [status (add-changes status xy path (submodule sub)
                                               {:orig-path origin
                                                :similarity similarity})]
                  [status (rest more)]))))
       \u (when-let [[_ xy sub _ _ _ _ _ _ _ path] (fields record 11)]
-           (when-let [kind (conflict-status xy)]
+           (when-let [kind (when (not= "" path) (conflict-status xy))]
              (with (update status :conflicted conj
                            (merge {:path path :status kind} (submodule sub))))))
-      \? (when-let [[_ path] (fields record 2)]
+      \? (when-let [[_ path] (re-matches #"(?s)\? (.+)" record)]
            (with (update status :untracked conj {:path path :status :untracked})))
-      \! (when-let [[_ path] (fields record 2)]
+      \! (when-let [[_ path] (re-matches #"(?s)! (.+)" record)]
            (with (update status :ignored (fnil conj [])
                          {:path path :status :ignored})))
       nil)))
@@ -189,12 +220,12 @@
                       :new-mode (mode new-mode)}]
             (if (#{:renamed :copied} status)
               (when-let [[new-path end] (token out after-path)]
-                [(assoc file
-                        :path new-path
-                        :orig-path path
-                        :similarity (parse-long score))
-                 end])
-              [(assoc file :path path) after-path])))))))
+                (when-let [similarity (similarity score)]
+                  (when-not (or (= "" path) (= "" new-path))
+                    [(assoc file :path new-path :orig-path path :similarity similarity)
+                     end])))
+              (when-not (= "" path)
+                [(assoc file :path path) after-path]))))))))
 
 (defn- numstat-record
   "Parse a record to [[path counts] end]. A renamed file has an empty path and
@@ -230,7 +261,8 @@
       (let [stats (into {} stats)
             ;; Git leaves out files whose content is the same.
             unchanged {:binary? false :additions 0 :deletions 0}]
-        [(mapv #(merge % (get stats (:path %) unchanged)) files) end]))))
+        (when (every? (set (map :path files)) (keys stats))
+          [(mapv #(merge % (get stats (:path %) unchanged)) files) end])))))
 
 (defn changed-files
   "Parse `git diff -z --raw --numstat`."
@@ -336,12 +368,13 @@
   (if (= "" out)
     []
     (when (str/ends-with? out "\u0000\n")
-      (let [fields (nul-terminated (chomp out))]
-        (when (zero? (mod (count fields) n))
-          (->> (partition n fields)
-               (map-indexed (fn [i [ref & more]]
-                              ;; The newline of the record before this one.
-                              (cons (if (pos? i) (subs ref 1) ref) more)))))))))
+      (let [fields (nul-terminated (chomp out))
+            records (partition n fields)]
+        ;; A record starts with the newline of the record before it.
+        (when (and (zero? (mod (count fields) n))
+                   (every? #(str/starts-with? (first %) "\n") (rest records)))
+          (cons (first records)
+                (map (fn [[ref & more]] (cons (subs ref 1) more)) (rest records))))))))
 
 (defn- short-ref [ref]
   (str/replace-first ref #"^refs/(?:heads|remotes|tags)/" ""))
@@ -353,40 +386,48 @@
   "Parse `%(upstream:track)`, such as \"[ahead 1, behind 2]\". The text is empty
   when the branches are equal."
   [upstream track]
-  (if (or (= "" upstream) (= "[gone]" track))
+  (cond
+    (or (= "" upstream) (= "[gone]" track))
     {:ahead nil :behind nil}
+
+    (re-matches #"|\[(?:ahead \d+|behind \d+|ahead \d+, behind \d+)\]" track)
     {:ahead (parse-long (or (second (re-find #"ahead (\d+)" track)) "0"))
      :behind (parse-long (or (second (re-find #"behind (\d+)" track)) "0"))}))
 
 (defn branches [out]
   (when-let [records (ref-records out 7)]
-    (vec (for [[ref oid head upstream track symref worktree] records]
-           (cond-> (merge {:name (short-ref ref)
-                           :ref ref
-                           :remote? (str/starts-with? ref "refs/remotes/")
-                           :oid oid
-                           :current? (= "*" head)
-                           :upstream (some-> (non-empty upstream) short-ref)
-                           :worktree (non-empty worktree)}
-                          (tracking upstream track))
-             (not= "" symref) (assoc :symref symref))))))
+    (all-valid
+     (for [[ref oid head upstream track symref worktree] records]
+       (when-let [tracking (and (oid? oid) (str/starts-with? ref "refs/")
+                                (tracking upstream track))]
+         (cond-> (merge {:name (short-ref ref)
+                         :ref ref
+                         :remote? (str/starts-with? ref "refs/remotes/")
+                         :oid oid
+                         :current? (= "*" head)
+                         :upstream (some-> (non-empty upstream) short-ref)
+                         :worktree (non-empty worktree)}
+                        tracking)
+           (not= "" symref) (assoc :symref symref)))))))
 
 (defn tags [out]
   (when-let [records (ref-records out 9)]
-    (vec (for [[ref oid type target-oid target-type name email date subject] records
-               :let [annotated? (= "tag" type)]]
-           {:name (short-ref ref)
-            :ref ref
-            :oid oid
-            :annotated? annotated?
-            :target (if annotated?
-                      {:oid target-oid :type (keyword target-type)}
-                      {:oid oid :type (keyword type)})
-            ;; Old tags can have no tagger.
-            :tagger (when (and annotated? (not= "" name))
-                      {:name name :email email :date (non-empty date)})
-            ;; For a lightweight tag git gives the subject of the commit.
-            :subject (when annotated? subject)}))))
+    (all-valid
+     (for [[ref oid type target-oid target-type name email date subject] records
+           :let [annotated? (= "tag" type)
+                 target (if annotated? [target-oid target-type] [oid type])]]
+       (when (and (oid? oid) (oid? (first target)) (object-type (second target))
+                  (str/starts-with? ref "refs/"))
+         {:name (short-ref ref)
+          :ref ref
+          :oid oid
+          :annotated? annotated?
+          :target {:oid (first target) :type (object-type (second target))}
+          ;; Old tags can have no tagger.
+          :tagger (when (and annotated? (not= "" name))
+                    {:name name :email email :date (non-empty date)})
+          ;; For a lightweight tag git gives the subject of the commit.
+          :subject (when annotated? subject)})))))
 
 ;; Work trees, remotes and configuration
 
@@ -394,7 +435,7 @@
   (let [attributes (into {} (map #(let [[k v] (str/split % #" " 2)] [k v])) lines)
         {:strs [worktree HEAD branch]} attributes
         has? #(contains? attributes %)]
-    (when (and worktree (or HEAD (has? "bare")))
+    (when (and worktree (if HEAD (oid? HEAD) (has? "bare")))
       (cond-> {:path worktree
                :bare? (has? "bare")
                ;; All zeros before the first commit.
@@ -423,7 +464,7 @@
   name. A partial clone has a filter after `(fetch)`."
   [out]
   (let [lines (when-not (= "" out) (str/split (chomp out) #"\n" -1))
-        parsed (map #(re-matches #"([^\t]+)\t(?:(.*) \((fetch|push)\)(?: \[[^\]]*\])?)?" %)
+        parsed (map #(re-matches #"(?s)([^\t]+)\t(?:(.*) \((fetch|push)\)(?: \[[^\]]*\])?)?" %)
                     lines)]
     (when (every? some? parsed)
       (->> parsed
@@ -433,6 +474,10 @@
                      {:name (second (first group))
                       :fetch-url (first (urls "fetch"))
                       :push-urls (vec (urls "push"))})))))))
+
+(def ^:private config-scope
+  {"system" :system "global" :global "local" :local "worktree" :worktree
+   "command" :command "unknown" :unknown})
 
 (defn config
   "Parse `git config --null --show-scope --show-origin --list`: scope, origin, and
@@ -444,9 +489,12 @@
     (when (str/ends-with? out "\u0000")
       (let [fields (nul-terminated out)]
         (when (zero? (mod (count fields) 3))
-          (vec (for [[scope origin entry] (partition 3 fields)
-                     :let [[key value] (str/split entry #"\n" 2)]]
-                 {:key key :value value :scope (keyword scope) :origin origin})))))))
+          (all-valid
+           (for [[scope origin entry] (partition 3 fields)
+                 :let [[key value] (str/split entry #"\n" 2)]]
+             ;; Every key has a section and a name.
+             (when (and (config-scope scope) (re-matches #"(?s)[^.]+\..+" key))
+               {:key key :value value :scope (config-scope scope) :origin origin}))))))))
 
 (defn config-key
   "The form in which git prints a key. Only the subsection, between the first and
@@ -480,9 +528,10 @@
     (when (str/ends-with? out "\u0000")
       (let [fields (nul-terminated out)]
         (when (zero? (mod (count fields) 3))
-          (vec (map-indexed (fn [i [oid subject date]]
-                              {:index i :oid oid :subject subject :date date})
-                            (partition 3 fields))))))))
+          (all-valid (map-indexed (fn [i [oid subject date]]
+                                    (when (oid? oid)
+                                      {:index i :oid oid :subject subject :date date}))
+                                  (partition 3 fields))))))))
 
 (defn fetched
   "Lines of `git fetch --porcelain`: a flag, the old id, the new id and the ref."
@@ -490,14 +539,14 @@
   (let [id #(when-not (re-matches #"0+" %) %)
         updates (for [line (str/split-lines out) :when (not= "" line)]
                   (when-let [[_ flag old new ref]
-                             (re-matches #"([ +\-t*!=]) ([0-9a-f]+) ([0-9a-f]+) (.+)" line)]
-                    {:ref ref
-                     :result ({" " :fast-forward "+" :forced "-" :pruned "t" :tag-updated
-                               "*" :created "!" :rejected "=" :up-to-date} flag)
-                     :old-oid (id old)
-                     :new-oid (id new)}))]
-    (when (every? some? updates)
-      (vec updates))))
+                             (re-matches #"(?s)([ +\-t*!=]) ([0-9a-f]+) ([0-9a-f]+) (.+)" line)]
+                    (when (and (oid? old) (oid? new))
+                      {:ref ref
+                       :result ({" " :fast-forward "+" :forced "-" :pruned "t" :tag-updated
+                                 "*" :created "!" :rejected "=" :up-to-date} flag)
+                       :old-oid (id old)
+                       :new-oid (id new)})))]
+    (all-valid updates)))
 
 (defn pushed
   "Lines of `git push --porcelain`: a flag, `from:to` and a summary, with tabs
@@ -506,12 +555,12 @@
   (into []
         (keep (fn [line]
                 (when-let [[_ flag from to summary]
-                           (re-matches #"([ +\-*!=])\t([^\t:]*):([^\t]*)\t(.*)" line)]
+                           (re-matches #"(?s)([ +\-*!=])\t([^\t:]*):([^\t]*)\t(.*)" line)]
                   (cond-> {:from from
                            :to to
                            :result ({" " :fast-forward "+" :forced "-" :deleted
                                      "*" :created "!" :rejected "=" :up-to-date} flag)}
                     (= "!" flag) (assoc :reason
-                                        (or (second (re-find #"\((.*)\)\s*$" summary))
+                                        (or (second (re-find #"(?s)\((.*)\)\s*$" summary))
                                             summary))))))
         (str/split-lines out)))

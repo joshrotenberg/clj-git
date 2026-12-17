@@ -127,10 +127,11 @@
   "The object that `rev` names, or nil. The revision goes through standard input,
   so it cannot be read as an option."
   [op opts rev]
-  (parse/resolved-rev
-   (:out (process/run-ok op (assoc (common opts)
-                                   :args ["cat-file" "--batch-check"]
-                                   :in (str rev "\n"))))))
+  (let [result (process/run-ok op (assoc (common opts)
+                                         :args ["cat-file" "--batch-check"]
+                                         :in (str rev "\n")))
+        object (parsed op result (parse/resolved-rev (:out result)))]
+    (when-not (= :missing object) object)))
 
 (defn resolve-rev
   "Find the object that a revision names.
@@ -304,7 +305,7 @@
                (assoc (common opts)
                       :args ["cat-file" "--batch-check" "-z"]
                       :in (str rev "^{tree}\u0000" rev "^{tree}:" path "\u0000")))
-        [tree blob] (parse/tree-and-blob (:out found))]
+        [tree blob] (parsed :show-file found (parse/tree-and-blob (:out found)))]
     (when-not tree (fail :unknown-revision (str "Unknown revision: " rev)))
     (when-not blob (fail :path-not-found (str "No file " (pr-str path) " in " rev)))
     (let [content (:out (process/run-ok

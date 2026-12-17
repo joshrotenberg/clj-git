@@ -36,6 +36,11 @@ That way a test does not depend on the library to check itself.
 JVM Clojure imports `java.lang` into every namespace and Babashka does not
 report the conflict, so run both suites.
 
+`damage_test.clj` records the output of real git processes, damages it at random
+and runs the operation again on the result. Add new operations that read output
+to its list. When a parser becomes stricter, also add valid output that is
+unusual, because the damage cannot show that a parser refuses too much.
+
 ## Workflow
 
 Work on a branch with conventional commit messages. `bb ci` must pass before a

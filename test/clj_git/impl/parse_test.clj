@@ -92,9 +92,11 @@
 (deftest resolved-rev
   (are [out expected] (= expected (parse/resolved-rev out))
     (str oid " commit 12\n") {:oid oid :type :commit}
-    "nope missing\n" nil
-    "ab ambiguous\n" nil
-    (str oid " missing\n") nil
+    "nope missing\n" :missing
+    "ab ambiguous\n" :missing
+    (str oid " missing\n") :missing
+    (str "0" oid " commit 12\n") nil
+    "HEAD\n" nil
     "" nil))
 
 (deftest log
@@ -148,7 +150,8 @@
     (str oid " tree 1\n" oid " tree 2\n") [oid nil]
     (str oid " tree 1\n" oid " submodule\n") [oid nil]
     "x^{tree} missing\nx:a missing\n" [nil nil]
-    "" [nil nil]))
+    "x^{tree} missing\n" nil
+    "" nil))
 
 (deftest ref-output-in-an-unknown-form
   (are [out] (and (nil? (parse/branches out)) (nil? (parse/tags out)))
@@ -172,3 +175,19 @@
     parse/remotes "origin\thttps://h/x\n"
     parse/config "local"
     parse/config (z "local" "file:x")))
+
+(deftest malformed-output
+  (are [parse out] (nil? (parse out))
+    parse/repository "/g\n/g\nfalse\nmaybe\nsha1\n"
+    parse/status (z (str "2 R. N... 1 1 1 " oid " " oid " R101 b") "a")
+    parse/status (z (str "2 R. N... 1 1 1 " oid " " oid "  b") "a")
+    parse/status (z "? ")
+    parse/status (z "# branch.oid main")
+    parse/log (z "HEAD" oid "" "a" "" "" "c" "c@x" "d" "" "")
+    parse/branches (str (z "refs/heads/a" oid "" "" "" "" "" "" oid "" "" "" "" "") "\n")
+    parse/branches (str (z "refs/heads/a" oid "" "refs/heads/b" "[unknown]" "" "") "\n")
+    parse/config (z "local" "file:x" "no-section\nvalue")
+    parse/fetched (str "* 0000 " oid " refs/heads/x\n")
+    parse/stashes (z "stash@{0}" "s" "d"))
+  (testing "counts for a file that is not in the list of changes"
+    (is (nil? (parse/changed-files (z ":100644 100644 01e79c3 0000000 M" "a" "1\t1\tb"))))))

@@ -4,13 +4,37 @@ Newest interval first. The remaining work list is at the top.
 
 ## Remaining work
 
-1. Contract review: generative tests for parsers and output contracts, workflow
-   examples.
+1. Contract review: workflow examples.
 
 ## For the owner
 
 - No remote is configured. CI has not run on GitHub.
 - There is no license file.
+
+## Interval 13: damaged output (2026-12-17)
+
+- Library: clj-git
+- Objective: never return wrong data without an error when the output of git is
+  cut off or has another form.
+- Acceptance: for 26 operations, recorded output with one random change gives
+  data that matches the contract or a structured error, and no other exception.
+- Implemented: `damage_test.clj`, and stricter parsers for ids, object types,
+  flags, scopes, percentages, empty paths and the separators between records.
+  `resolve-rev` now tells output it cannot read from a missing object.
+- Verification: `bb ci` passes on both runtimes. 70 tests with 2484 assertions,
+  with 300 cases for each operation. Two more runs on Babashka with 3000 cases
+  each passed. With the old parsers the test fails for 20 of the 26 operations.
+- Bug found: `remotes` gave `:parse-failed` for a URL with a line separator such
+  as U+2028. The patterns for `fetch!` and `push!` had the same fault. All three
+  are fixed.
+- Review: the first version of this change refused a configuration key with such
+  a character. It also had no case for a submodule commit that is not in the
+  repository. Both were found before the commit and have tests.
+- Open problems: damage that still has a valid form, such as one changed digit in
+  an id or a missing last record, cannot be detected. Operations that print no
+  data, such as `stage!`, are not in the test.
+- Commit: merged to local `main`. Not pushed, because there is no remote.
+- Next: the same test for clj-gh.
 
 ## Interval 12: metadata and random options (2026-12-17)
 
