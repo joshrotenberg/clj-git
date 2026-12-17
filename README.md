@@ -157,6 +157,19 @@ Functions that change a repository end in `!`.
 `commit!` takes only what is staged. Without staged changes it throws
 `:nothing-to-commit`.
 
+```clojure
+(git/create-branch! {:cwd "/work/app" :name "feat/x" :from "main"})
+(git/switch! {:cwd "/work/app" :branch "feat/x"})
+(git/create-tag! {:cwd "/work/app" :name "v1.0" :message "Release 1.0"})
+
+(git/merge! {:cwd "/work/app" :rev "feat/x" :fast-forward :never})
+;; => {:result :merged :commit {:oid "4b825dc..." :parents ["..." "..."] ...}}
+```
+
+`merge!` throws `:conflict` when it needs a person. The merge stays in progress.
+Resolve the `:conflicted` files of `status`, then use `stage!` and `commit!`, or
+go back with `abort-merge!`.
+
 ### Any git command
 
 `exec` runs a command that the library does not cover. Arguments are a vector

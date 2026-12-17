@@ -103,20 +103,33 @@
   [fields]
   (str "--format=" (str/join (map #(str "%(" % ")%00") fields))))
 
-(defn branches [{:keys [scope] :or {scope :local}}]
+(defn- branch-refs [patterns]
   (into ["for-each-ref"
          (ref-format ["refname" "objectname" "HEAD" "upstream" "upstream:track"
                       "symref" "worktreepath"])]
-        ({:local ["refs/heads"]
-          :remote ["refs/remotes"]
-          :all ["refs/heads" "refs/remotes"]} scope)))
+        patterns))
 
-(defn tags [_]
+(defn branch [name]
+  (branch-refs [(str "refs/heads/" name)]))
+
+(defn branches [{:keys [scope] :or {scope :local}}]
+  (branch-refs
+   ({:local ["refs/heads"]
+     :remote ["refs/remotes"]
+     :all ["refs/heads" "refs/remotes"]} scope)))
+
+(defn- tag-refs [pattern]
   ["for-each-ref"
    (ref-format ["refname" "objectname" "objecttype" "*objectname" "*objecttype"
                 "taggername" "taggeremail:trim" "taggerdate:iso-strict"
                 "contents:subject"])
-   "refs/tags"])
+   pattern])
+
+(defn tag [name]
+  (tag-refs (str "refs/tags/" name)))
+
+(defn tags [_]
+  (tag-refs "refs/tags"))
 
 (defn worktrees [_]
   ["worktree" "list" "--porcelain" "-z"])
@@ -163,3 +176,40 @@
     allow-empty? (conj "--allow-empty")
     message (conj "--cleanup=whitespace" "--file=-")
     (not message) (conj "--no-edit")))
+
+(defn create-branch [{:keys [name from track?] :or {from "HEAD"}}]
+  (-> ["branch"]
+      (cond-> (some? track?) (conj (if track? "--track" "--no-track")))
+      (conj "--" name from)))
+
+(defn switch-problem
+  "Why the options do not name one target, as [path message], or nil."
+  [{:keys [branch detach]}]
+  (cond
+    (and branch detach) [[:detach] "cannot be combined with :branch"]
+    (not (or branch detach)) [[:branch] "is required, unless :detach is given"]))
+
+(defn switch
+  "Without `--no-guess`, git can create a branch from a remote one."
+  [{:keys [branch detach]}]
+  (if branch
+    ["switch" "--quiet" "--no-guess" branch]
+    ["switch" "--quiet" "--detach" detach]))
+
+(defn create-tag
+  "Without a message the tag is never signed, because git would open an editor."
+  [{:keys [name rev message] :or {rev "HEAD"}}]
+  (-> ["tag"]
+      (into (if message
+              ["--annotate" "--cleanup=whitespace" "--file=-"]
+              ["--no-sign"]))
+      (conj "--" name rev)))
+
+(defn merge-rev [{:keys [rev fast-forward message]}]
+  (-> ["-c" "i18n.commitEncoding=UTF-8" "merge" "--no-stat" "--no-edit" "--commit"
+       "--no-squash"]
+      (cond->
+       fast-forward (conj ({:allow "--ff" :only "--ff-only" :never "--no-ff"}
+                           fast-forward))
+       message (conj "--cleanup=whitespace" "--no-log" (str "-m" message)))
+      (conj rev)))

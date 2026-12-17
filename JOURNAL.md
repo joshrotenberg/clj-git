@@ -4,8 +4,8 @@ Newest interval first. The remaining work list is at the top.
 
 ## Remaining work
 
-1. Mutations: create and switch branches, tags, merge, cherry-pick, stash,
-   create and remove work trees, clone, fetch, pull, push.
+1. Mutations: cherry-pick, stash, create and remove work trees, clone, fetch,
+   pull, push.
 2. Contract review: generative tests for parsers and output contracts,
    capability metadata, workflow examples.
 
@@ -13,6 +13,27 @@ Newest interval first. The remaining work list is at the top.
 
 - No remote is configured. CI has not run on GitHub.
 - There is no license file.
+
+## Interval 8: branches, tags and merge (2026-12-17)
+
+- Library: clj-git
+- Objective: create and switch branches, create tags, and merge.
+- Acceptance: nothing existing is replaced. A failed operation changes nothing,
+  except for a merge conflict, which leaves the merge in progress. No operation
+  opens an editor. The kind of merge is part of the result.
+- Implemented: `create-branch!`, `switch!`, `create-tag!`, `merge!`,
+  `abort-merge!`, and the error kinds `:already-exists`, `:branch-in-use`,
+  `:would-overwrite`, `:not-fast-forward` and `:operation-in-progress`.
+- Verification: `bb ci` passes on both runtimes. 56 tests with 1184
+  assertions. The tests compare refs and files before and after each error.
+- Open problems: an invalid name such as `a..b` is `:command-failed`. Signed
+  tags and commits are not tested. With `merge.autoStash`, the effect of the
+  stash is not part of the result.
+- Decisions: see the Changes section of `docs/DESIGN.md`. There is no operation
+  to delete a branch or a tag, because the brief does not ask for one.
+- Commit: merged to local `main`. Not pushed, because there is no remote.
+- Next: issue and comment mutations in clj-gh, tested only with the fake gh.
+  Then cherry-pick, stash and work trees here.
 
 ## Interval 7: init, stage and commit (2026-12-17)
 

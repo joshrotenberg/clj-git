@@ -30,21 +30,28 @@
    [#"(?m)^fatal: pathspec [\s\S]* did not match any files" :path-not-found]
    [#"(?m)^The following paths are ignored by" :path-ignored]
    [#"because you have unmerged files" :conflict]
+   [#"(?m)^fatal: (?:a branch named|tag) '.*' already exists" :already-exists]
+   [#"is already (?:used by worktree|checked out) at" :branch-in-use]
+   [#"files would be (?:overwritten|removed) by|files would be overwritten" :would-overwrite]
+   [#"Not possible to fast-forward" :not-fast-forward]
+   [#"cannot switch branch while|You have not concluded your" :operation-in-progress]
    [#"(?m)^(?:Author|Committer) identity unknown|empty ident name" :no-identity]
    [#"You have nothing to amend" :no-commits]
    [#"does not have any commits yet" :no-commits]
-   [#"unknown revision|bad revision|Needed a single revision|[Nn]ot a valid object name|invalid reference"
+   [#"unknown revision|bad revision|Needed a single revision|[Nn]ot a valid object name|invalid reference|not something we can merge|Failed to resolve '"
     :unknown-revision]])
 
-(def ^:private no-commit
-  ;; `git commit` explains this on stdout, after a status.
-  #"(?m)^(?:nothing to commit|nothing added to commit|no changes added to commit).*")
+(def ^:private out-patterns
+  ;; Some commands explain a failure on stdout. File names there are indented.
+  [[#"(?m)^(?:nothing to commit|nothing added to commit|no changes added to commit).*"
+    :nothing-to-commit]
+   [#"(?m)^Automatic merge failed.*" :conflict]])
 
 (defn classify
   "The error kind for a failed git command."
   [{:keys [out err]}]
   (or (some (fn [[re kind]] (when (re-find re err) kind)) patterns)
-      (when (re-find no-commit (str out)) :nothing-to-commit)
+      (some (fn [[re kind]] (when (re-find re (str out)) kind)) out-patterns)
       :command-failed))
 
 (defn summary
@@ -53,7 +60,7 @@
   (let [lines (remove str/blank? (str/split-lines err))]
     (or (some #(second (re-find #"^(?:fatal|error): (.*)" %)) lines)
         (first lines)
-        (re-find no-commit (str out))
+        (some (fn [[re]] (re-find re (str out))) out-patterns)
         (str "git exited with status " exit))))
 
 (defn command-error

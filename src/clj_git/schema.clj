@@ -388,6 +388,42 @@
    [:amend? {:optional true} :boolean]
    [:allow-empty? {:optional true} :boolean]))
 
+(def RefName
+  "The name of a new or existing branch or tag. Git checks the rest of its
+  rules."
+  [:re "^(?!-)[^\\x00\\s]+\\z"])
+
+(def CreateBranchOptions
+  (options
+   [:name RefName]
+   [:from {:optional true} SingleRev]
+   [:track? {:optional true} :boolean]))
+
+(def SwitchOptions
+  "Either `:branch` or `:detach` is required."
+  (options
+   [:branch {:optional true} RefName]
+   [:detach {:optional true} SingleRev]))
+
+(def CreateTagOptions
+  (options
+   [:name RefName]
+   [:rev {:optional true} SingleRev]
+   [:message {:optional true} Message]))
+
+(def MergeOptions
+  (options
+   [:rev SingleRev]
+   [:fast-forward {:optional true} [:enum :allow :only :never]]
+   [:message {:optional true} Message]))
+
+(def Merge
+  [:map
+   [:result [:enum :up-to-date :fast-forward :merged]]
+   [:commit Commit]])
+
+(def AbortMergeOptions (options))
+
 ;; Errors
 
 (def ErrorKind
@@ -406,6 +442,11 @@
    :path-ignored
    :nothing-to-commit
    :conflict
+   :already-exists
+   :branch-in-use
+   :would-overwrite
+   :not-fast-forward
+   :operation-in-progress
    :no-identity
    :not-text
    :locked

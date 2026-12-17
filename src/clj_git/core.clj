@@ -145,6 +145,19 @@
       (throw (error/error :resolve-rev :unknown-revision
                           (str "Unknown revision: " rev) {}))))
 
+(defn- current-branch* [op opts]
+  (let [{:keys [exit out]} (process/run-ok
+                            op
+                            (assoc (common opts)
+                                   :args ["symbolic-ref" "--quiet" "HEAD"])
+                            ;; Status 1 means that HEAD is not a symbolic ref.
+                            #{0 1})
+        oid (:oid (resolve-rev* op opts "HEAD^{commit}"))]
+    {:name (when (zero? exit) (parse/symbolic-ref out))
+     :oid oid
+     :detached? (= 1 exit)
+     :unborn? (nil? oid)}))
+
 (defn current-branch
   "Describe what HEAD points to.
 
@@ -154,17 +167,7 @@
   {:malli/schema [:=> [:cat schema/CurrentBranchOptions] schema/CurrentBranch]}
   [opts]
   (error/check-options! :current-branch schema/CurrentBranchOptions opts)
-  (let [{:keys [exit out]} (process/run-ok
-                            :current-branch
-                            (assoc (common opts)
-                                   :args ["symbolic-ref" "--quiet" "HEAD"])
-                            ;; Status 1 means that HEAD is not a symbolic ref.
-                            #{0 1})
-        oid (:oid (resolve-rev* :current-branch opts "HEAD^{commit}"))]
-    {:name (when (zero? exit) (parse/symbolic-ref out))
-     :oid oid
-     :detached? (= 1 exit)
-     :unborn? (nil? oid)}))
+  (current-branch* :current-branch opts))
 
 (defn log
   "List commits, newest first.
@@ -458,6 +461,10 @@
   [opts]
   (select! :unstage! opts args/unstage))
 
+(defn- head-commit [op opts]
+  (let [result (apply git op opts (args/log {:rev "HEAD" :limit 1}))]
+    (parsed op result (first (parse/log (:out result))))))
+
 (defn commit!
   "Commit the index.
 
@@ -478,5 +485,89 @@
     (error/reject! :commit! path problem))
   (process/run-ok :commit! (cond-> (assoc (common opts) :args (args/commit opts))
                              message (assoc :in message)))
-  (let [result (apply git :commit! opts (args/log {:rev "HEAD" :limit 1}))]
-    (parsed :commit! result (first (parse/log (:out result))))))
+  (head-commit :commit! opts))
+
+(defn create-branch!
+  "Create a branch. HEAD does not move. See `switch!`.
+
+  - `:name` (required)
+  - `:from` revision to start at (default: HEAD)
+  - `:track?` whether `:from` becomes the upstream (default: the user's
+    `branch.autoSetupMerge`, which tracks when `:from` is a remote branch)
+
+  Returns the branch as in `branches`. Throws `:already-exists`. An existing
+  branch never changes."
+  {:malli/schema [:=> [:cat schema/CreateBranchOptions] schema/Branch]}
+  [{:keys [name] :as opts}]
+  (error/check-options! :create-branch! schema/CreateBranchOptions opts)
+  (apply git :create-branch! opts (args/create-branch opts))
+  (let [result (apply git :create-branch! opts (args/branch name))]
+    (parsed :create-branch! result (first (parse/branches (:out result))))))
+
+(defn switch!
+  "Switch the work tree to another branch or commit.
+
+  - `:branch` existing local branch
+  - `:detach` revision. HEAD points to the commit and not to a branch.
+
+  One of them is required. Local changes stay when git can keep them. Throws
+  `:would-overwrite` when it cannot, `:unknown-revision`, `:branch-in-use` when
+  another work tree has the branch, or `:operation-in-progress` during a merge.
+  Nothing changes in these cases. Returns HEAD as in `current-branch`."
+  {:malli/schema [:=> [:cat schema/SwitchOptions] schema/CurrentBranch]}
+  [opts]
+  (error/check-options! :switch! schema/SwitchOptions opts)
+  (when-let [[path message] (args/switch-problem opts)]
+    (error/reject! :switch! path message))
+  (apply git :switch! opts (args/switch opts))
+  (current-branch* :switch! opts))
+
+(defn create-tag!
+  "Create a tag.
+
+  - `:name` (required)
+  - `:rev` what to tag (default: HEAD)
+  - `:message` makes an annotated tag. It is signed when the user's configuration
+    says so. Without it the tag is lightweight.
+
+  Returns the tag as in `tags`. Throws `:already-exists`. An existing tag never
+  changes."
+  {:malli/schema [:=> [:cat schema/CreateTagOptions] schema/Tag]}
+  [{:keys [name message] :as opts}]
+  (error/check-options! :create-tag! schema/CreateTagOptions opts)
+  (process/run-ok :create-tag! (cond-> (assoc (common opts)
+                                              :args (args/create-tag opts))
+                                 message (assoc :in message)))
+  (let [result (apply git :create-tag! opts (args/tag name))]
+    (parsed :create-tag! result (first (parse/tags (:out result))))))
+
+(defn merge!
+  "Merge a revision into the current branch.
+
+  - `:rev` (required)
+  - `:fast-forward` `:allow`, `:only` or `:never` (default: the user's `merge.ff`,
+    or else allow)
+  - `:message` for a merge commit (default: git's)
+
+  Returns `:result`, which is `:up-to-date`, `:fast-forward` or `:merged`, and
+  `:commit`, which is HEAD afterwards.
+
+  Throws `:conflict` when git cannot merge everything. The merge is then in
+  progress: `status` lists the `:conflicted` files. Either resolve them and use
+  `stage!` and `commit!`, or use `abort-merge!`. Throws `:not-fast-forward`,
+  `:would-overwrite` or `:unknown-revision` without a change."
+  {:malli/schema [:=> [:cat schema/MergeOptions] schema/Merge]}
+  [opts]
+  (error/check-options! :merge! schema/MergeOptions opts)
+  (let [result (apply git :merge! opts (args/merge-rev opts))]
+    {:result (parsed :merge! result (parse/merge-result (:out result)))
+     :commit (head-commit :merge! opts)}))
+
+(defn abort-merge!
+  "End a merge that is in progress, and go back to the state before it. Conflict
+  resolutions are lost. Throws when there is no merge. Returns nil."
+  {:malli/schema [:=> [:cat schema/AbortMergeOptions] :nil]}
+  [opts]
+  (error/check-options! :abort-merge! schema/AbortMergeOptions opts)
+  (git :abort-merge! opts "merge" "--abort")
+  nil)

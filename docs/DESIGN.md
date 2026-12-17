@@ -29,6 +29,12 @@ clj-git and clj-gh follow the same conventions. Change them in both.
 - A function that creates something returns it: `init!` the repository and
   `commit!` the commit. Others return nil.
 - What to change is always explicit. `stage!` needs `:paths` or `:all?`.
+- Nothing is forced. Existing branches and tags do not change, and local changes
+  are not overwritten.
+- `switch!` takes only local branches. `git switch` can create one from a remote
+  branch with the same name, which would be a hidden effect.
+- A merge conflict is an error, so that a caller cannot miss it. The library
+  does not end the merge.
 - Nothing is retried. After a `:timeout` error the change can be complete,
   partial or absent, and a lock file can remain. Inspect the repository before
   another attempt.

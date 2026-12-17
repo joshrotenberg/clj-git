@@ -464,3 +464,12 @@
   (cond
     (str/starts-with? out "Initialized empty ") true
     (str/starts-with? out "Reinitialized existing ") false))
+
+(defn merge-result
+  "What `git merge` did. It prints nothing when the current branch had no
+  commits."
+  [out]
+  (cond
+    (re-find #"(?m)^Already up to date" out) :up-to-date
+    (re-find #"(?m)^Merge made by " out) :merged
+    (re-find #"(?m)^Fast-forward$|\A\z" out) :fast-forward))
