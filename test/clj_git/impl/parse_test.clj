@@ -140,3 +140,24 @@
         "\u0000diff --git a/a b/a\n@@ -1 +1 @@\n?x\n+y\n"
         "\u0000diff --git a/a b/a\n@@ bad @@\n"
         "\u0000diff --git a/a b/a\ndiff --git a/b b/b\n"))))
+
+(deftest tree-and-blob
+  (are [out expected] (= expected (parse/tree-and-blob out))
+    (str oid " tree 1\n" oid " blob 2\n") [oid oid]
+    (str oid " tree 1\nx:a\nb missing\n") [oid nil]
+    (str oid " tree 1\n" oid " tree 2\n") [oid nil]
+    (str oid " tree 1\n" oid " submodule\n") [oid nil]
+    "x^{tree} missing\nx:a missing\n" [nil nil]
+    "" [nil nil]))
+
+(deftest ref-output-in-an-unknown-form
+  (are [out] (and (nil? (parse/branches out)) (nil? (parse/tags out)))
+    "refs/heads/main\n"
+    (str (z "a" "b") "\n")
+    (z "a" "b" "c" "d" "e" "f" "g")))
+
+(deftest old-tags-without-a-tagger
+  (is (= {:annotated? true :tagger nil :subject "s"}
+         (-> (parse/tags (str (z "refs/tags/v" oid "tag" oid "commit" "" "" "" "s") "\n"))
+             first
+             (select-keys [:annotated? :tagger :subject])))))

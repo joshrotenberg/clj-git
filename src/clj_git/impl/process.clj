@@ -24,14 +24,14 @@
           "GIT_TERMINAL_PROMPT" "0"}
          env))
 
-(defn- start [op {:keys [cwd program args in] :as opts}]
+(defn- start [op {:keys [cwd program args in bytes?] :as opts}]
   (when (and cwd (not (.isDirectory (File. ^String cwd))))
     (throw (error/error op :invalid-cwd (str "Not a directory: " cwd) {:cwd cwd})))
   (try
     (p/process (into [program] args)
                (cond-> {:in (or in "")
                         :in-enc "UTF-8"
-                        :out :string
+                        :out (if bytes? :bytes :string)
                         :out-enc "UTF-8"
                         :err :string
                         :err-enc "UTF-8"
@@ -46,9 +46,10 @@
 (defn run
   "Run git and return `{:args :exit :out :err}` with any exit status.
 
-  `opts` takes the common options, `:args` and `:in`. Throws when the process
-  cannot start or exceeds `:timeout-ms`."
-  [op {:keys [cwd args timeout-ms] :as opts}]
+  `opts` takes the common options, `:args` and `:in`. With `:bytes?` a successful
+  `:out` is a byte array. Throws when the process cannot start or exceeds
+  `:timeout-ms`."
+  [op {:keys [cwd args timeout-ms bytes?] :as opts}]
   (let [process (start op (update opts :program #(or % "git")))
         result (if timeout-ms
                  (deref process timeout-ms ::timeout)
@@ -61,7 +62,9 @@
                                 cwd (assoc :cwd cwd)))))
       {:args args
        :exit (:exit result)
-       :out (:out result)
+       :out (if (and bytes? (not (zero? (:exit result))))
+              (String. ^bytes (:out result) "UTF-8")
+              (:out result))
        :err (:err result)})))
 
 (defn run-ok

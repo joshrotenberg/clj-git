@@ -253,6 +253,67 @@
 (def Diff
   [:vector (conj (into [:map] changed-file-entries) [:hunks [:vector Hunk]])])
 
+;; Show
+
+(def ShowOptions
+  (options
+   [:rev {:optional true} SingleRev]
+   [:paths {:optional true} Paths]
+   [:renames? {:optional true} :boolean]
+   [:context {:optional true} [:int {:min 0}]]))
+
+(def Show
+  (conj Commit [:files Diff]))
+
+(def TreePath
+  "A path from the top of the tree of a revision."
+  [:re "^(?!/|\\.{1,2}(/|\\z))[^\\x00]+\\z"])
+
+(def ShowFileOptions
+  (options
+   [:rev SingleRev]
+   [:path TreePath]
+   [:encoding {:optional true} [:enum :utf-8 :base64]]))
+
+;; Branches and tags
+
+(def BranchesOptions
+  (options
+   [:scope {:optional true} [:enum :local :remote :all]]))
+
+(def Branch
+  "`:symref` is present for a branch that points to another one, such as
+  origin/HEAD."
+  [:map
+   [:name :string]
+   [:ref :string]
+   [:remote? :boolean]
+   [:oid Oid]
+   [:current? :boolean]
+   [:upstream [:maybe :string]]
+   [:ahead [:maybe :int]]
+   [:behind [:maybe :int]]
+   [:worktree [:maybe :string]]
+   [:symref {:optional true} :string]])
+
+(def Branches [:vector Branch])
+
+(def TagsOptions (options))
+
+(def Tag
+  [:map
+   [:name :string]
+   [:ref :string]
+   [:oid Oid]
+   [:annotated? :boolean]
+   [:target [:map
+             [:oid Oid]
+             [:type [:enum :commit :tree :blob :tag]]]]
+   [:tagger [:maybe Person]]
+   [:subject [:maybe :string]]])
+
+(def Tags [:vector Tag])
+
 ;; Errors
 
 (def ErrorKind
@@ -267,6 +328,8 @@
    :unsafe-repository
    :unknown-revision
    :no-commits
+   :path-not-found
+   :not-text
    :locked
    :command-failed])
 

@@ -50,6 +50,7 @@ option or a path.
   looks like a header is read as content.
 - A conflicted file has the status `:unmerged` and no hunks. Git's default is a
   combined diff, which has a different structure.
+- `show` compares a merge with its first parent.
 - `:from` and `:to` each name one object. A range in `:from` would change what
   is compared without an error.
 
@@ -72,6 +73,7 @@ option turns it off.
   `GIT_INDEX_FILE` are removed. Git sets them for hooks, and they would take
   priority over `:cwd`. Without `:cwd` they apply as they do for git.
 - Input and output are UTF-8. Bytes that are not valid UTF-8 are replaced.
+  `show-file` returns file content, so it checks this and throws `:not-text`.
 
 ## Errors
 

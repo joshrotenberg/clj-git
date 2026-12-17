@@ -53,16 +53,19 @@
     (and to staged?) [[:to] "cannot be combined with :staged?"]
     (and merge-base? (not from)) [[:merge-base?] "needs :from"]))
 
+(defn- diff-form
+  "Flags for every setting that changes the form of a diff."
+  [{:keys [renames?] :or {renames? true}}]
+  ["--no-color" "--no-ext-diff" "--no-textconv" "--no-relative"
+   "--default-prefix" "--submodule=short" "--inter-hunk-context=0"
+   (if renames? "--find-renames" "--no-renames")])
+
 (defn- diff-command
-  "A `git diff` command with `output` flags. Every setting that changes the form
-  of the output is explicit."
-  [output {:keys [staged? from to merge-base? paths renames?]
-           :or {renames? true}}]
+  "A `git diff` command with `output` flags."
+  [output {:keys [staged? from to merge-base? paths] :as opts}]
   (-> ["--no-optional-locks" "diff"]
       (into output)
-      (into ["--no-color" "--no-ext-diff" "--no-textconv" "--no-relative"
-             "--default-prefix" "--submodule=short" "--inter-hunk-context=0"
-             (if renames? "--find-renames" "--no-renames")])
+      (into (diff-form opts))
       (cond->
        staged? (conj "--cached")
        merge-base? (conj "--merge-base")
@@ -84,3 +87,33 @@
 
 (defn patch [opts]
   (diff-command ["--patch" "--binary" "--full-index" (unified opts)] opts))
+
+(defn commit-diff
+  "The changes of the commit `oid`. A merge is compared with its first parent and
+  a root commit with nothing."
+  [oid {:keys [paths] :as opts}]
+  (-> ["diff-tree" "-r" "--root" "--no-commit-id" "--diff-merges=first-parent"
+       "-z" "--raw" "--numstat" "--patch" (unified opts)]
+      (into (diff-form opts))
+      (conj oid)
+      (into (or (pathspecs paths) ["--"]))))
+
+(defn- ref-format
+  "A `for-each-ref` format in which every field ends in NUL."
+  [fields]
+  (str "--format=" (str/join (map #(str "%(" % ")%00") fields))))
+
+(defn branches [{:keys [scope] :or {scope :local}}]
+  (into ["for-each-ref"
+         (ref-format ["refname" "objectname" "HEAD" "upstream" "upstream:track"
+                      "symref" "worktreepath"])]
+        ({:local ["refs/heads"]
+          :remote ["refs/remotes"]
+          :all ["refs/heads" "refs/remotes"]} scope)))
+
+(defn tags [_]
+  ["for-each-ref"
+   (ref-format ["refname" "objectname" "objecttype" "*objectname" "*objecttype"
+                "taggername" "taggeremail:trim" "taggerdate:iso-strict"
+                "contents:subject"])
+   "refs/tags"])

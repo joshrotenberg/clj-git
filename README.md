@@ -91,6 +91,29 @@ Four operations compare states. They take the same options:
 
 `patch` returns the same difference as text for `git apply`.
 
+`show` returns a commit as in `log`, with its changes in `:files` as in `diff`.
+`show-file` returns the content of a file in a revision:
+
+```clojure
+(git/show-file {:cwd "/work/app" :rev "v1.0" :path "README.md"})
+;; => "# App\n..."
+```
+
+For a file that is not UTF-8 text, use `:encoding :base64`.
+
+```clojure
+(git/branches {:cwd "/work/app"})
+;; => [{:name "main" :ref "refs/heads/main" :remote? false :oid "9fceb02..."
+;;      :current? true :upstream "origin/main" :ahead 0 :behind 2
+;;      :worktree "/work/app"}]
+
+(git/tags {:cwd "/work/app"})
+;; => [{:name "v1.0" :ref "refs/tags/v1.0" :oid "fb57f98..." :annotated? true
+;;      :target {:oid "9fceb02..." :type :commit}
+;;      :tagger {:name "Ada" :email "ada@example.com" :date "..."}
+;;      :subject "Release 1.0"}]
+```
+
 Every operation takes one map. These options are common to all of them:
 
 | Option | Meaning | Default |

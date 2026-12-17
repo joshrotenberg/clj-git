@@ -12,7 +12,8 @@
             [clj-git.impl.error :as error]
             [clj-git.impl.parse :as parse]
             [clj-git.impl.process :as process]
-            [clj-git.schema :as schema]))
+            [clj-git.schema :as schema])
+  (:import [java.util Arrays Base64]))
 
 (defn- common [opts]
   (select-keys opts [:cwd :env :program :timeout-ms]))
@@ -253,3 +254,89 @@
   {:malli/schema [:=> [:cat schema/DiffOptions] :string]}
   [opts]
   (diff-result :patch schema/DiffOptions opts args/patch identity))
+
+(defn show
+  "Read one commit with its changes.
+
+  - `:rev` revision (default: HEAD). An annotated tag gives its commit.
+  - `:paths`, `:renames?`, `:context` as in `diff`
+
+  Returns the commit as in `log`, and `:files` as in `diff`. A merge is compared
+  with its first parent. Throws `:unknown-revision` when there is no such
+  commit."
+  {:malli/schema [:=> [:cat schema/ShowOptions] schema/Show]}
+  [{:keys [rev] :or {rev "HEAD"} :as opts}]
+  (error/check-options! :show schema/ShowOptions opts)
+  (let [oid (or (:oid (resolve-rev* :show opts (str rev "^{commit}")))
+                (throw (error/error :show :unknown-revision
+                                    (str "Not a commit: " rev) {})))
+        log-result (apply git :show opts (args/log {:rev oid :limit 1}))
+        diff-result (apply git :show opts (args/commit-diff oid opts))]
+    (assoc (parsed :show log-result (first (parse/log (:out log-result))))
+           :files (parsed :show diff-result (parse/diff (:out diff-result))))))
+
+(defn show-file
+  "Read the content of a file in a revision.
+
+  - `:rev` revision (required)
+  - `:path` path from the top of the tree, whatever `:cwd` is (required)
+  - `:encoding` `:utf-8` (default) or `:base64`, for files that are not text
+
+  Returns a string with the stored content. Git does not apply filters or line
+  ending conversion. Throws `:unknown-revision`, `:path-not-found` (also for a
+  directory or a submodule), or `:not-text` when the content is not valid
+  UTF-8."
+  {:malli/schema [:=> [:cat schema/ShowFileOptions] :string]}
+  [{:keys [rev path encoding] :or {encoding :utf-8} :as opts}]
+  (error/check-options! :show-file schema/ShowFileOptions opts)
+  (let [fail (fn [kind message] (throw (error/error :show-file kind message {})))
+        ;; The path can contain a newline, so the names end in NUL.
+        found (process/run-ok
+               :show-file
+               (assoc (common opts)
+                      :args ["cat-file" "--batch-check" "-z"]
+                      :in (str rev "^{tree}\u0000" rev "^{tree}:" path "\u0000")))
+        [tree blob] (parse/tree-and-blob (:out found))]
+    (when-not tree (fail :unknown-revision (str "Unknown revision: " rev)))
+    (when-not blob (fail :path-not-found (str "No file " (pr-str path) " in " rev)))
+    (let [content (:out (process/run-ok
+                         :show-file
+                         (assoc (common opts)
+                                :args ["cat-file" "blob" blob]
+                                :bytes? true)))]
+      (if (= :base64 encoding)
+        (.encodeToString (Base64/getEncoder) ^bytes content)
+        (let [text (String. ^bytes content "UTF-8")]
+          ;; Decoding replaces invalid bytes, so they do not encode back.
+          (if (Arrays/equals ^bytes content (.getBytes text "UTF-8"))
+            text
+            (fail :not-text (str "Not UTF-8 text: " (pr-str path)
+                                 ". Use :encoding :base64"))))))))
+
+(defn branches
+  "List branches by name.
+
+  - `:scope` `:local` (default), `:remote` (remote-tracking branches) or `:all`
+
+  Each branch has `:name`, `:ref`, `:remote?`, `:oid`, `:current?`, `:upstream`,
+  `:ahead`, `:behind` and `:worktree` (the directory where it is checked out).
+  The counts are nil without an upstream or when the upstream is gone. A branch
+  without commits is not listed. See `current-branch`."
+  {:malli/schema [:=> [:cat schema/BranchesOptions] schema/Branches]}
+  [opts]
+  (error/check-options! :branches schema/BranchesOptions opts)
+  (let [result (apply git :branches opts (args/branches opts))]
+    (parsed :branches result (parse/branches (:out result)))))
+
+(defn tags
+  "List tags by name.
+
+  Each tag has `:name`, `:ref`, `:oid`, `:annotated?`, `:target`, `:tagger` and
+  `:subject`. `:oid` is the object that the ref names. For an annotated tag that
+  is the tag object, and `:target` is the `{:oid :type}` it points to. `:tagger`
+  and `:subject` are nil for a lightweight tag."
+  {:malli/schema [:=> [:cat schema/TagsOptions] schema/Tags]}
+  [opts]
+  (error/check-options! :tags schema/TagsOptions opts)
+  (let [result (apply git :tags opts (args/tags opts))]
+    (parsed :tags result (parse/tags (:out result)))))

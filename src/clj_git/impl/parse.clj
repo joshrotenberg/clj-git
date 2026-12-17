@@ -34,6 +34,13 @@
   (when-let [[_ oid type] (re-matches #"([0-9a-f]{40,64}) (commit|tree|blob|tag) \d+\n" out)]
     {:oid oid :type (keyword type)}))
 
+(defn tree-and-blob
+  "The ids of a tree and a blob from a `cat-file --batch-check` answer to two
+  names. An id is nil when the name is missing or names another type."
+  [out]
+  (let [[_ tree blob] (re-matches #"(?s)(?:([0-9a-f]{40,64}) tree \d+|[^\n]*)\n(?:([0-9a-f]{40,64}) blob \d+\n|.*)" out)]
+    [tree blob]))
+
 (defn- nul-terminated
   "Split text into the fields that end in NUL. Nil when the last one does not."
   [out]
@@ -319,3 +326,64 @@
                   (recur (conj result (assoc file :hunks (vec (mapcat identity own))))
                          (rest files) others))
                 result))))))))
+
+;; Refs
+
+(defn- ref-records
+  "Split `for-each-ref` output into records of `n` fields. Every field ends in NUL
+  and every record in a newline."
+  [out n]
+  (if (= "" out)
+    []
+    (when (str/ends-with? out "\u0000\n")
+      (let [fields (nul-terminated (chomp out))]
+        (when (zero? (mod (count fields) n))
+          (->> (partition n fields)
+               (map-indexed (fn [i [ref & more]]
+                              ;; The newline of the record before this one.
+                              (cons (if (pos? i) (subs ref 1) ref) more)))))))))
+
+(defn- short-ref [ref]
+  (str/replace-first ref #"^refs/(?:heads|remotes|tags)/" ""))
+
+(defn- non-empty [s]
+  (when-not (= "" s) s))
+
+(defn- tracking
+  "Parse `%(upstream:track)`, such as \"[ahead 1, behind 2]\". The text is empty
+  when the branches are equal."
+  [upstream track]
+  (if (or (= "" upstream) (= "[gone]" track))
+    {:ahead nil :behind nil}
+    {:ahead (parse-long (or (second (re-find #"ahead (\d+)" track)) "0"))
+     :behind (parse-long (or (second (re-find #"behind (\d+)" track)) "0"))}))
+
+(defn branches [out]
+  (when-let [records (ref-records out 7)]
+    (vec (for [[ref oid head upstream track symref worktree] records]
+           (cond-> (merge {:name (short-ref ref)
+                           :ref ref
+                           :remote? (str/starts-with? ref "refs/remotes/")
+                           :oid oid
+                           :current? (= "*" head)
+                           :upstream (some-> (non-empty upstream) short-ref)
+                           :worktree (non-empty worktree)}
+                          (tracking upstream track))
+             (not= "" symref) (assoc :symref symref))))))
+
+(defn tags [out]
+  (when-let [records (ref-records out 9)]
+    (vec (for [[ref oid type target-oid target-type name email date subject] records
+               :let [annotated? (= "tag" type)]]
+           {:name (short-ref ref)
+            :ref ref
+            :oid oid
+            :annotated? annotated?
+            :target (if annotated?
+                      {:oid target-oid :type (keyword target-type)}
+                      {:oid oid :type (keyword type)})
+            ;; Old tags can have no tagger.
+            :tagger (when (and annotated? (not= "" name))
+                      {:name name :email email :date (non-empty date)})
+            ;; For a lightweight tag git gives the subject of the commit.
+            :subject (when annotated? subject)}))))

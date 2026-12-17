@@ -4,8 +4,7 @@ Newest interval first. The remaining work list is at the top.
 
 ## Remaining work
 
-1. Inspection: show, file content at a revision, branches, tags, remotes,
-   worktrees, configuration.
+1. Inspection: remotes, worktrees, configuration.
 2. Mutations: see the phases in the first interval's objective.
 3. Contract review: generative tests for parsers and output contracts,
    capability metadata, workflow examples.
@@ -14,6 +13,25 @@ Newest interval first. The remaining work list is at the top.
 
 - No remote is configured. CI has not run on GitHub.
 - There is no license file.
+
+## Interval 5: show, file content, branches and tags (2026-12-17)
+
+- Library: clj-git
+- Objective: read single commits, file content and refs.
+- Acceptance: root commits, merges and empty commits work. Binary content is
+  never changed without an error. Upstream counts are correct when equal, ahead,
+  behind and gone. Annotated and lightweight tags are distinct.
+- Implemented: `show`, `show-file`, `branches`, `tags`, and the error kinds
+  `:path-not-found` and `:not-text`.
+- Verification: `bb ci` passes on both runtimes. 41 tests with 645 assertions.
+- Open problems: `show` runs git three times. `diff`, `patch` and `show` still
+  replace bytes that are not UTF-8.
+- Decisions: `show-file` returns base64 text for binary files, because a byte
+  array is not EDN. `show` uses the first parent of a merge, because git's
+  combined diff has another structure.
+- Commit: merged to local `main`. Not pushed, because there is no remote.
+- Next: pull requests in clj-gh. Then remotes, worktrees and configuration here,
+  which completes inspection.
 
 ## Interval 4: diffs (2026-12-16)
 
