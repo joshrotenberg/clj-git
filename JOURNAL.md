@@ -4,13 +4,35 @@ Newest interval first. The remaining work list is at the top.
 
 ## Remaining work
 
-1. Contract review: generative tests for parsers and output contracts,
-   capability metadata, workflow examples.
+1. Contract review: generative tests for parsers and output contracts, workflow
+   examples.
 
 ## For the owner
 
 - No remote is configured. CI has not run on GitHub.
 - There is no license file.
+
+## Interval 12: metadata and random options (2026-12-17)
+
+- Library: both
+- Objective: find out whether function metadata can serve documentation,
+  validation and discovery, and keep it correct.
+- Acceptance: a test finds every public function through its namespace. It fails
+  when an option has no documentation, when a documented option does not exist,
+  or when a value from the options can be read as a flag.
+- Implemented: `metadata_test.clj` and `generate.clj` in the tests, and a
+  contract for `error-data`. The docstring of `patch` now names all its options.
+- Verification: `bb ci` passes on both runtimes. 67 tests with 2382 assertions. With
+  `--` and the check for a leading dash removed on purpose, the new test failed
+  for `create-branch!`, `switch!` and `add-worktree!`.
+- Result: the metadata is enough, and a registry is not needed. The README has an
+  example. Descriptions of single options are only in docstrings.
+- Open problems: strings in the test come from a fixed list. Rules between
+  options, such as `:paths` or `:all?`, are in docstrings and not in schemas.
+- Open problems of the test: it stops at the first process, so it does not see
+  the last command of `add-worktree!` with `:branch`.
+- Commit: merged to local `main`. Not pushed, because there is no remote.
+- Next: random input for the parsers.
 
 ## Interval 11: work trees and pull (2026-12-17)
 

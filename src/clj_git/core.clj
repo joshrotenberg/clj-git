@@ -32,6 +32,7 @@
 (defn error-data
   "The structured data of an exception thrown by this library, or nil for any
   other exception."
+  {:malli/schema [:=> [:cat :any] [:maybe schema/ErrorData]]}
   [e]
   (let [data (ex-data e)]
     (when (= :clj-git/error (:type data)) data)))
@@ -256,7 +257,8 @@
 
 (defn patch
   "The difference as patch text that `git apply` accepts, with binary changes.
-  Takes the options of `diff`. Returns an empty string when nothing differs."
+  Takes the options of `changed-files`, and `:context` as in `diff`. Returns an
+  empty string when nothing differs."
   {:malli/schema [:=> [:cat schema/DiffOptions] :string]}
   [opts]
   (diff-result :patch schema/DiffOptions opts args/patch identity))

@@ -145,7 +145,12 @@ option turns it off.
 - Schemas are Malli syntax in plain data, without a dependency on Malli.
 - A small checker in `impl/check.clj` interprets the subset that options use. A
   property test compares it with Malli for every options schema.
-- Public functions carry `:malli/schema` metadata.
+- Public functions carry `:malli/schema` metadata. A test goes through all of them
+  and compares the docstring with the schema. Another test calls each one with
+  random valid options, and checks that no value can be read as a flag.
+- The metadata is enough for documentation, validation and a list of operations.
+  Descriptions of single options are only in the docstrings. They are not copied
+  to the schemas, because there would be two texts to maintain.
 
 ## Duplication between the libraries
 

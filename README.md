@@ -257,9 +257,14 @@ When git ran, the data also has `:args`, `:exit`, `:out` and `:err`.
 
 `clj-git.schema` holds Malli schemas as plain data. Public functions refer to
 them in `:malli/schema` metadata. The library does not depend on Malli.
+This is enough to list the operations with their options, without a registry:
 
 ```clojure
-(:malli/schema (meta #'git/repository))
+(for [[sym v] (ns-publics 'clj-git.core)]
+  {:name sym
+   :changes-something? (clojure.string/ends-with? (name sym) "!")
+   :doc (:doc (meta v))
+   :contract (:malli/schema (meta v))})
 ```
 
 ## More
