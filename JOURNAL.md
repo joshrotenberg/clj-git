@@ -4,7 +4,8 @@ Newest interval first. The remaining work list is at the top.
 
 ## Remaining work
 
-1. Mutations: see the phases in the first interval's objective.
+1. Mutations: create and switch branches, tags, merge, cherry-pick, stash,
+   create and remove work trees, clone, fetch, pull, push.
 2. Contract review: generative tests for parsers and output contracts,
    capability metadata, workflow examples.
 
@@ -12,6 +13,27 @@ Newest interval first. The remaining work list is at the top.
 
 - No remote is configured. CI has not run on GitHub.
 - There is no license file.
+
+## Interval 7: init, stage and commit (2026-12-17)
+
+- Library: clj-git
+- Objective: the first operations that change a repository.
+- Acceptance: the selection is explicit. A message is never read as an option, a
+  comment or another encoding. A failed operation leaves HEAD and the index as
+  they were, except where the docstring says otherwise. Conflicts are not
+  resolved without a request.
+- Implemented: `init!`, `stage!`, `unstage!`, `commit!`, and the error kinds
+  `:path-ignored`, `:nothing-to-commit`, `:conflict` and `:no-identity`.
+- Verification: `bb ci` passes on both runtimes. 52 tests with 950 assertions.
+  The tests check the repository with git itself, also after errors.
+- Open problems: with an ignored path, git stages the other paths and then
+  fails. `commit!` reads the commit after it is made, so an error there would
+  hide a commit that exists.
+- Decisions: see the Changes section of `docs/DESIGN.md`. There are no options
+  for another author or for skipping hooks. Use `:env` or `exec`.
+- Commit: merged to local `main`. Not pushed, because there is no remote.
+- Next: labels, milestones and search in clj-gh. Then branches, tags and merge
+  here.
 
 ## Interval 6: work trees, remotes and configuration (2026-12-17)
 

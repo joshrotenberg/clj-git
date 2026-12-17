@@ -126,3 +126,40 @@
 
 (defn config [_]
   ["config" "--null" "--show-scope" "--show-origin" "--list"])
+
+(defn init [{:keys [path bare? initial-branch]}]
+  (-> ["init"]
+      (cond->
+       bare? (conj "--bare")
+       initial-branch (conj (str "--initial-branch=" initial-branch)))
+      (conj "--" path)))
+
+(defn selection-problem
+  "Why `:paths` and `:all?` do not select anything, as [path message], or nil."
+  [{:keys [paths all?]}]
+  (cond
+    (and paths all?) [[:all?] "cannot be combined with :paths"]
+    (not (or paths all?)) [[:paths] "is required, unless :all? is true"]))
+
+(defn stage [{:keys [paths]}]
+  (into ["add" "--all"] (pathspecs paths)))
+
+(defn unstage
+  "The pathspec is always present. Without one, `git reset` would also end a
+  merge."
+  [{:keys [paths]}]
+  (into ["reset" "--quiet"] (or (pathspecs paths) ["--" ":(top)"])))
+
+(defn commit-problem [{:keys [message amend?]}]
+  (when-not (or message amend?)
+    [[:message] "is required, unless :amend? is true"]))
+
+(defn commit
+  "The message goes to standard input. The flags replace user configuration that
+  would change or mislabel it."
+  [{:keys [message amend? allow-empty?]}]
+  (cond-> ["-c" "i18n.commitEncoding=UTF-8" "commit" "--quiet"]
+    amend? (conj "--amend")
+    allow-empty? (conj "--allow-empty")
+    message (conj "--cleanup=whitespace" "--file=-")
+    (not message) (conj "--no-edit")))

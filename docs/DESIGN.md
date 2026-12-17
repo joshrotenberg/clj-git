@@ -24,6 +24,20 @@ clj-git and clj-gh follow the same conventions. Change them in both.
 - Dates are ISO 8601 strings, which keep the original offset.
 - Names are unabbreviated: `:oid` is a full object id.
 
+## Changes
+
+- A function that creates something returns it: `init!` the repository and
+  `commit!` the commit. Others return nil.
+- What to change is always explicit. `stage!` needs `:paths` or `:all?`.
+- Nothing is retried. After a `:timeout` error the change can be complete,
+  partial or absent, and a lock file can remain. Inspect the repository before
+  another attempt.
+- An error does not always mean that nothing changed. The docstring names the
+  cases that are known.
+- The commit message goes to standard input. Configuration cannot change its
+  clean-up or its encoding, and no editor starts.
+- Hooks, signing and identity work as configured.
+
 ## Paths
 
 Every path in an option or a result is relative to the top of the work tree,
@@ -89,7 +103,8 @@ option turns it off.
 - Errors are exceptions, because most callers cannot continue without the
   result. The data matches `ErrorData` in the schema namespace.
 - `:type` identifies the library and `:kind` the category. Classification uses
-  the exit status and stderr. An unrecognized failure is `:command-failed`.
+  the exit status and stderr, and stdout where git explains a failure there. An
+  unrecognized failure is `:command-failed`.
 - Problems with options name the key and the expected schema, not the value.
 
 ## Contracts

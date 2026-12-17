@@ -360,6 +360,34 @@
 
 (def Config [:vector ConfigEntry])
 
+;; Changes to a repository
+
+(def InitOptions
+  (options
+   [:path Path]
+   [:bare? {:optional true} :boolean]
+   [:initial-branch {:optional true} [:re "^(?!-)[^\\x00\\s]+\\z"]]))
+
+(def Init
+  (conj Repository [:created? :boolean]))
+
+(def StageOptions
+  "Either `:paths` or `:all?` is required."
+  (options
+   [:paths {:optional true} Paths]
+   [:all? {:optional true} [:= true]]))
+
+(def Message
+  "Text with at least one character that is not white space."
+  [:re "^[^\\x00]*[^\\x00\\s][^\\x00]*\\z"])
+
+(def CommitOptions
+  "`:message` is required unless `:amend?` is true."
+  (options
+   [:message {:optional true} Message]
+   [:amend? {:optional true} :boolean]
+   [:allow-empty? {:optional true} :boolean]))
+
 ;; Errors
 
 (def ErrorKind
@@ -375,6 +403,10 @@
    :unknown-revision
    :no-commits
    :path-not-found
+   :path-ignored
+   :nothing-to-commit
+   :conflict
+   :no-identity
    :not-text
    :locked
    :command-failed])

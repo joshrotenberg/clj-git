@@ -8,7 +8,8 @@
   - `:env` map of environment variables to add
   - `:program` git executable (default: \"git\")
   - `:timeout-ms` stop git after this long (default: no limit)"
-  (:require [clj-git.impl.args :as args]
+  (:require [clojure.java.io :as io]
+            [clj-git.impl.args :as args]
             [clj-git.impl.error :as error]
             [clj-git.impl.parse :as parse]
             [clj-git.impl.process :as process]
@@ -398,3 +399,84 @@
                   identity)
                 (map redact/config-entry))
           entries)))
+
+;; Changes to a repository
+
+(defn init!
+  "Create a repository.
+
+  - `:path` directory (required). Git creates it when it does not exist. A
+    relative path starts at `:cwd`.
+  - `:bare?` without a work tree
+  - `:initial-branch` name (default: the user's `init.defaultBranch`)
+
+  Returns the repository as in `repository`, and `:created?`. For an existing
+  repository `:created?` is false, and git changes no history or files."
+  {:malli/schema [:=> [:cat schema/InitOptions] schema/Init]}
+  [{:keys [path cwd] :or {cwd "."} :as opts}]
+  (error/check-options! :init! schema/InitOptions opts)
+  ;; With an explicit directory, variables such as GIT_DIR do not apply.
+  (let [opts (assoc opts :cwd cwd)
+        result (apply git :init! opts (args/init opts))
+        created? (parsed :init! result (parse/created? (:out result)))
+        dir (if (.isAbsolute (io/file path)) path (str (io/file cwd path)))]
+    (assoc (repository* :init! (assoc opts :cwd dir)) :created? created?)))
+
+(defn- select! [op opts args]
+  (error/check-options! op schema/StageOptions opts)
+  (when-let [[path message] (args/selection-problem opts)]
+    (error/reject! op path message))
+  (apply git op opts (args opts))
+  nil)
+
+(defn stage!
+  "Copy files from the work tree to the index. This includes deletions.
+
+  - `:paths` files and directories
+  - `:all?` true for every change in the work tree, whatever `:cwd` is
+
+  One of them is required. Staging a file with a conflict marks the conflict as
+  resolved, also when it still contains conflict markers.
+
+  Returns nil. Throws `:path-not-found`, with nothing staged, or `:path-ignored`.
+  In the second case git has staged the other paths."
+  {:malli/schema [:=> [:cat schema/StageOptions] :nil]}
+  [opts]
+  (select! :stage! opts args/stage))
+
+(defn unstage!
+  "Set files in the index back to HEAD. Files in the work tree do not change.
+
+  - `:paths` files and directories. One without staged changes is not an error.
+  - `:all?` true for the whole index
+
+  One of them is required. For a file with a conflict, git no longer reports the
+  conflict. The work tree keeps the conflict markers.
+
+  Returns nil."
+  {:malli/schema [:=> [:cat schema/StageOptions] :nil]}
+  [opts]
+  (select! :unstage! opts args/unstage))
+
+(defn commit!
+  "Commit the index.
+
+  - `:message` (required, unless `:amend?` is true). Git removes blank lines at
+    the start and the end, repeated blank lines, and white space at the end of
+    lines.
+  - `:amend?` replace the last commit. Without `:message`, its message stays.
+  - `:allow-empty?` allow a commit without changes
+
+  Hooks and signing work as configured. Returns the new commit as in `log`.
+  Throws `:nothing-to-commit`, `:conflict` when the index has conflicts,
+  `:no-identity` when git does not know the author, or `:command-failed` when a
+  hook stops the commit."
+  {:malli/schema [:=> [:cat schema/CommitOptions] schema/Commit]}
+  [{:keys [message] :as opts}]
+  (error/check-options! :commit! schema/CommitOptions opts)
+  (when-let [[path problem] (args/commit-problem opts)]
+    (error/reject! :commit! path problem))
+  (process/run-ok :commit! (cond-> (assoc (common opts) :args (args/commit opts))
+                             message (assoc :in message)))
+  (let [result (apply git :commit! opts (args/log {:rev "HEAD" :limit 1}))]
+    (parsed :commit! result (first (parse/log (:out result))))))

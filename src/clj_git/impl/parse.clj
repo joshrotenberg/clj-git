@@ -457,3 +457,10 @@
     (str (str/lower-case (subs key 0 start))
          (subs key start end)
          (str/lower-case (subs key end)))))
+
+(defn created?
+  "Whether `git init` made a new repository. Nil for other output."
+  [out]
+  (cond
+    (str/starts-with? out "Initialized empty ") true
+    (str/starts-with? out "Reinitialized existing ") false))

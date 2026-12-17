@@ -139,6 +139,24 @@ Every operation takes one map. These options are common to all of them:
 | `:program` | Git executable | `"git"` |
 | `:timeout-ms` | Stop git after this long | No limit |
 
+### Changes
+
+Functions that change a repository end in `!`.
+
+```clojure
+(git/init! {:path "/work/new" :initial-branch "main"})
+;; => {:root "/work/new" :created? true ...}
+
+(git/stage! {:cwd "/work/new" :paths ["README.md" "src"]})   ; or :all? true
+(git/unstage! {:cwd "/work/new" :paths ["src"]})
+
+(git/commit! {:cwd "/work/new" :message "Add a readme"})
+;; => {:oid "9fceb02..." :subject "Add a readme" :parents [] ...}
+```
+
+`commit!` takes only what is staged. Without staged changes it throws
+`:nothing-to-commit`.
+
 ### Any git command
 
 `exec` runs a command that the library does not cover. Arguments are a vector

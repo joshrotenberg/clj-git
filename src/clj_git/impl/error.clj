@@ -27,22 +27,33 @@
    [#"must be run in a work tree" :no-work-tree]
    [#"detected dubious ownership" :unsafe-repository]
    [#"\.lock': File exists" :locked]
+   [#"(?m)^fatal: pathspec [\s\S]* did not match any files" :path-not-found]
+   [#"(?m)^The following paths are ignored by" :path-ignored]
+   [#"because you have unmerged files" :conflict]
+   [#"(?m)^(?:Author|Committer) identity unknown|empty ident name" :no-identity]
+   [#"You have nothing to amend" :no-commits]
    [#"does not have any commits yet" :no-commits]
    [#"unknown revision|bad revision|Needed a single revision|[Nn]ot a valid object name|invalid reference"
     :unknown-revision]])
 
+(def ^:private no-commit
+  ;; `git commit` explains this on stdout, after a status.
+  #"(?m)^(?:nothing to commit|nothing added to commit|no changes added to commit).*")
+
 (defn classify
   "The error kind for a failed git command."
-  [{:keys [err]}]
+  [{:keys [out err]}]
   (or (some (fn [[re kind]] (when (re-find re err) kind)) patterns)
+      (when (re-find no-commit (str out)) :nothing-to-commit)
       :command-failed))
 
 (defn summary
   "The line of git output that best describes a failure."
-  [{:keys [err exit]}]
+  [{:keys [out err exit]}]
   (let [lines (remove str/blank? (str/split-lines err))]
     (or (some #(second (re-find #"^(?:fatal|error): (.*)" %)) lines)
         (first lines)
+        (re-find no-commit (str out))
         (str "git exited with status " exit))))
 
 (defn command-error
