@@ -17,6 +17,7 @@ This runs every check. The parts are `bb fmt-check`, `bb lint`, `bb test`
 | `src/clj_git/schema.clj` | Contracts as data |
 | `src/clj_git/impl/process.clj` | Process execution |
 | `src/clj_git/impl/error.clj` | Error construction and classification |
+| `src/clj_git/impl/redact.clj` | Credential removal |
 | `src/clj_git/impl/check.clj` | Option checking |
 | `src/clj_git/impl/args.clj` | Pure argument construction |
 | `src/clj_git/impl/parse.clj` | Pure parsers |

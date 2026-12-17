@@ -4,15 +4,33 @@ Newest interval first. The remaining work list is at the top.
 
 ## Remaining work
 
-1. Inspection: remotes, worktrees, configuration.
-2. Mutations: see the phases in the first interval's objective.
-3. Contract review: generative tests for parsers and output contracts,
+1. Mutations: see the phases in the first interval's objective.
+2. Contract review: generative tests for parsers and output contracts,
    capability metadata, workflow examples.
 
 ## For the owner
 
 - No remote is configured. CI has not run on GitHub.
 - There is no license file.
+
+## Interval 6: work trees, remotes and configuration (2026-12-17)
+
+- Library: clj-git
+- Objective: complete the inspection operations.
+- Acceptance: main, linked, bare, detached, locked and prunable work trees are
+  distinct. Remote URLs are those that git uses. Keys without a value, with an
+  empty value and missing keys are distinct. Results contain no credentials.
+- Implemented: `worktrees`, `remotes`, `config`, and `impl/redact.clj`.
+- Verification: `bb ci` passes on both runtimes. 47 tests with 760 assertions.
+- Fixed: a URL password that contains `@` was only partly removed from errors.
+  The same fix is in clj-gh.
+- Open problems: `config` cannot detect a secret under an ordinary name. Values
+  are strings as written, without conversion to booleans or numbers.
+- Decisions: `config` has no scope option. Every entry has its `:scope`, so a
+  caller can filter. `exec` is not redacted.
+- Commit: merged to local `main`. Not pushed, because there is no remote.
+- Next: repositories, workflow runs and releases in clj-gh. Then mutations here,
+  starting with init, stage and commit.
 
 ## Interval 5: show, file content, branches and tags (2026-12-17)
 

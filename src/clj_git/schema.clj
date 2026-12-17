@@ -314,6 +314,52 @@
 
 (def Tags [:vector Tag])
 
+;; Work trees, remotes and configuration
+
+(def WorktreesOptions (options))
+
+(def Worktree
+  "`:lock-reason` is present for a locked work tree, and `:prunable-reason` for a
+  prunable one."
+  [:map
+   [:path :string]
+   [:main? :boolean]
+   [:bare? :boolean]
+   [:oid [:maybe Oid]]
+   [:branch [:maybe :string]]
+   [:detached? :boolean]
+   [:locked? :boolean]
+   [:lock-reason {:optional true} [:maybe :string]]
+   [:prunable? :boolean]
+   [:prunable-reason {:optional true} [:maybe :string]]])
+
+(def Worktrees [:vector Worktree])
+
+(def RemotesOptions (options))
+
+(def Remote
+  [:map
+   [:name :string]
+   [:fetch-url [:maybe :string]]
+   [:push-urls [:vector :string]]])
+
+(def Remotes [:vector Remote])
+
+(def ConfigOptions
+  (options
+   [:key {:optional true} [:re "^[A-Za-z0-9-]+(\\.[^\\x00\\n]*)?\\.[A-Za-z][A-Za-z0-9-]*\\z"]]))
+
+(def ConfigEntry
+  "`:redacted?` is present, and true, when a credential was removed."
+  [:map
+   [:key :string]
+   [:value [:maybe :string]]
+   [:scope :keyword]
+   [:origin :string]
+   [:redacted? {:optional true} [:= true]]])
+
+(def Config [:vector ConfigEntry])
+
 ;; Errors
 
 (def ErrorKind

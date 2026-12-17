@@ -61,6 +61,15 @@ which items are reported, such as `status.showUntrackedFiles`. Configuration
 cannot change the form of a result. Rename detection is always on unless an
 option turns it off.
 
+## Credentials
+
+- URLs can contain passwords and tokens. They are removed from errors, and from
+  the results of `remotes` and `config`.
+- `config` also removes values by the name of the key, such as `extraheader` or
+  a name that contains `token`. The entry has `:redacted? true`. A secret under
+  another name is not detected.
+- `exec`, `show-file`, diffs and commit messages return what git prints.
+
 ## Processes
 
 - Arguments are vectors. No shell is involved.
@@ -81,7 +90,6 @@ option turns it off.
   result. The data matches `ErrorData` in the schema namespace.
 - `:type` identifies the library and `:kind` the category. Classification uses
   the exit status and stderr. An unrecognized failure is `:command-failed`.
-- Passwords and tokens in URLs are removed from error messages and data.
 - Problems with options name the key and the expected schema, not the value.
 
 ## Contracts

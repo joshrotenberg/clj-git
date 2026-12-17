@@ -12,6 +12,7 @@
             [clj-git.impl.error :as error]
             [clj-git.impl.parse :as parse]
             [clj-git.impl.process :as process]
+            [clj-git.impl.redact :as redact]
             [clj-git.schema :as schema])
   (:import [java.util Arrays Base64]))
 
@@ -340,3 +341,60 @@
   (error/check-options! :tags schema/TagsOptions opts)
   (let [result (apply git :tags opts (args/tags opts))]
     (parsed :tags result (parse/tags (:out result)))))
+
+(defn worktrees
+  "List the work trees of a repository. The main one is first, and the result is
+  the same from all of them.
+
+  Each has `:path`, `:main?`, `:bare?`, `:oid`, `:branch`, `:detached?`,
+  `:locked?` and `:prunable?`. `:oid` is nil before the first commit and for a
+  bare repository. `:branch` is nil when detached or bare. A locked one has
+  `:lock-reason`, which is nil when no reason was given, and a prunable one has
+  `:prunable-reason`."
+  {:malli/schema [:=> [:cat schema/WorktreesOptions] schema/Worktrees]}
+  [opts]
+  (error/check-options! :worktrees schema/WorktreesOptions opts)
+  (let [result (apply git :worktrees opts (args/worktrees opts))]
+    (parsed :worktrees result (parse/worktrees (:out result)))))
+
+(defn remotes
+  "List the remotes of a repository.
+
+  Each has `:name`, `:fetch-url` (nil when there is none) and `:push-urls`. These
+  are the URLs that git uses, after `url.<base>.insteadOf`. Credentials in a URL
+  are replaced with `REDACTED`."
+  {:malli/schema [:=> [:cat schema/RemotesOptions] schema/Remotes]}
+  [opts]
+  (error/check-options! :remotes schema/RemotesOptions opts)
+  (let [result (apply git :remotes opts (args/remotes opts))
+        clean (fn [remote]
+                (-> remote
+                    (update :fetch-url #(some-> % redact/text))
+                    (update :push-urls #(mapv redact/text %))))]
+    (mapv clean (parsed :remotes result (parse/remotes (:out result))))))
+
+(defn config
+  "Read the git configuration that applies in `:cwd`, from all files.
+
+  - `:key` only entries with this key, such as `\"user.email\"`
+
+  Returns a vector of entries in the order in which git reads them. For a key with
+  one value, the last entry applies. Each entry has `:key`, `:value`, `:scope`
+  (such as `:local` or `:global`) and `:origin`, as git prints it. `:value` is a
+  string as written, or nil for a key without a value, which git reads as true.
+
+  Credentials are replaced with `REDACTED`, and the entry has `:redacted? true`.
+  This covers URLs, inline credential helpers, and keys with names such as
+  `token`, `password` and `extraheader`. It cannot detect a secret under another
+  name."
+  {:malli/schema [:=> [:cat schema/ConfigOptions] schema/Config]}
+  [{:keys [key] :as opts}]
+  (error/check-options! :config schema/ConfigOptions opts)
+  (let [result (apply git :config opts (args/config opts))
+        entries (parsed :config result (parse/config (:out result)))]
+    (into []
+          (comp (if key
+                  (filter #(= (parse/config-key key) (:key %)))
+                  identity)
+                (map redact/config-entry))
+          entries)))

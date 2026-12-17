@@ -1,28 +1,20 @@
 (ns clj-git.impl.error
   "Builds structured errors and classifies git failures."
   (:require [clojure.string :as str]
-            [clj-git.impl.check :as check]))
-
-(defn redact
-  "Remove credentials from URLs in `s`. In HTTP URLs a user name alone can be a
-  token, so all user information is removed."
-  [s]
-  (-> s
-      (str/replace #"(?i)\b(https?://)[^/\s@]+@" "$1REDACTED@")
-      (str/replace #"(?i)\b([a-z][a-z0-9+.-]*://[^/\s@:]+):[^/\s@]+@"
-                   "$1:REDACTED@")))
+            [clj-git.impl.check :as check]
+            [clj-git.impl.redact :as redact]))
 
 (defn- clean [data]
   (cond-> data
-    (:args data) (update :args #(mapv redact %))
-    (:out data) (update :out redact)
-    (:err data) (update :err redact)))
+    (:args data) (update :args #(mapv redact/text %))
+    (:out data) (update :out redact/text)
+    (:err data) (update :err redact/text)))
 
 (defn error
   "An exception with the data described by `clj-git.schema/ErrorData`."
   ([op kind message data] (error op kind message data nil))
   ([op kind message data cause]
-   (let [message (redact message)]
+   (let [message (redact/text message)]
      (ex-info message
               (merge (clean data)
                      {:type :clj-git/error :kind kind :op op :message message})

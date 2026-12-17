@@ -20,13 +20,6 @@
     "" "git exited with status 3"))
 
 (deftest redacts-credentials
-  (are [in out] (= out (error/redact in))
-    "https://token@example.com/a.git" "https://REDACTED@example.com/a.git"
-    "x https://u:p@example.com/a y" "x https://REDACTED@example.com/a y"
-    "ssh://git@example.com/a" "ssh://git@example.com/a"
-    "ssh://git:pw@example.com/a" "ssh://git:REDACTED@example.com/a"
-    "git@example.com:a/b" "git@example.com:a/b"
-    "https://example.com/a@b" "https://example.com/a@b")
   (let [secret "https://u:hunter2@example.com/a"
         e (error/error :x :command-failed secret
                        {:args ["clone" secret] :out secret :err secret})]

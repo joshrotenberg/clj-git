@@ -114,6 +114,22 @@ For a file that is not UTF-8 text, use `:encoding :base64`.
 ;;      :subject "Release 1.0"}]
 ```
 
+```clojure
+(git/worktrees {:cwd "/work/app"})
+;; => [{:path "/work/app" :main? true :bare? false :oid "9fceb02..." :branch "main"
+;;      :detached? false :locked? false :prunable? false}]
+
+(git/remotes {:cwd "/work/app"})
+;; => [{:name "origin" :fetch-url "https://example.com/app.git"
+;;      :push-urls ["https://example.com/app.git"]}]
+
+(git/config {:cwd "/work/app" :key "user.email"})
+;; => [{:key "user.email" :value "ada@example.com" :scope :global
+;;      :origin "file:/home/ada/.gitconfig"}]
+```
+
+`remotes` and `config` replace credentials with `REDACTED`.
+
 Every operation takes one map. These options are common to all of them:
 
 | Option | Meaning | Default |

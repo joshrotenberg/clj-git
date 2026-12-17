@@ -161,3 +161,14 @@
          (-> (parse/tags (str (z "refs/tags/v" oid "tag" oid "commit" "" "" "" "s") "\n"))
              first
              (select-keys [:annotated? :tagger :subject])))))
+
+(deftest setup-output-in-an-unknown-form
+  (are [f out] (nil? (f out))
+    parse/worktrees ""
+    parse/worktrees "worktree /a\n"
+    parse/worktrees (z "HEAD x" "")
+    parse/worktrees (z "worktree /a" "")
+    parse/remotes "origin\n"
+    parse/remotes "origin\thttps://h/x\n"
+    parse/config "local"
+    parse/config (z "local" "file:x")))

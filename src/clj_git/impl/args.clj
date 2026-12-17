@@ -117,3 +117,12 @@
                 "taggername" "taggeremail:trim" "taggerdate:iso-strict"
                 "contents:subject"])
    "refs/tags"])
+
+(defn worktrees [_]
+  ["worktree" "list" "--porcelain" "-z"])
+
+(defn remotes [_]
+  ["remote" "--verbose"])
+
+(defn config [_]
+  ["config" "--null" "--show-scope" "--show-origin" "--list"])

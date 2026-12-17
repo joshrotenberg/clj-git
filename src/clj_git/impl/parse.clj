@@ -387,3 +387,73 @@
                       {:name name :email email :date (non-empty date)})
             ;; For a lightweight tag git gives the subject of the commit.
             :subject (when annotated? subject)}))))
+
+;; Work trees, remotes and configuration
+
+(defn- worktree [lines]
+  (let [attributes (into {} (map #(let [[k v] (str/split % #" " 2)] [k v])) lines)
+        {:strs [worktree HEAD branch]} attributes
+        has? #(contains? attributes %)]
+    (when (and worktree (or HEAD (has? "bare")))
+      (cond-> {:path worktree
+               :bare? (has? "bare")
+               ;; All zeros before the first commit.
+               :oid (when-not (or (nil? HEAD) (re-matches #"0+" HEAD)) HEAD)
+               :branch (some-> branch short-ref)
+               :detached? (has? "detached")
+               :locked? (has? "locked")
+               :prunable? (has? "prunable")}
+        (has? "locked") (assoc :lock-reason (attributes "locked"))
+        (has? "prunable") (assoc :prunable-reason (attributes "prunable"))))))
+
+(defn worktrees
+  "Parse `git worktree list --porcelain -z`. An empty field ends each record, and
+  the first record is the main work tree."
+  [out]
+  (when (str/ends-with? out "\u0000\u0000")
+    (let [items (->> (nul-terminated out)
+                     (partition-by #(= "" %))
+                     (remove #(= [""] %))
+                     (map worktree))]
+      (when (every? some? items)
+        (vec (map-indexed (fn [i item] (assoc item :main? (zero? i))) items))))))
+
+(defn remotes
+  "Parse `git remote --verbose`. A remote without a URL has one line with only its
+  name. A partial clone has a filter after `(fetch)`."
+  [out]
+  (let [lines (when-not (= "" out) (str/split (chomp out) #"\n" -1))
+        parsed (map #(re-matches #"([^\t]+)\t(?:(.*) \((fetch|push)\)(?: \[[^\]]*\])?)?" %)
+                    lines)]
+    (when (every? some? parsed)
+      (->> parsed
+           (partition-by second)
+           (mapv (fn [group]
+                   (let [urls (fn [kind] (for [[_ _ url k] group :when (= kind k)] url))]
+                     {:name (second (first group))
+                      :fetch-url (first (urls "fetch"))
+                      :push-urls (vec (urls "push"))})))))))
+
+(defn config
+  "Parse `git config --null --show-scope --show-origin --list`: scope, origin, and
+  the key with its value after a newline. There is no newline when the entry has
+  no value."
+  [out]
+  (if (= "" out)
+    []
+    (when (str/ends-with? out "\u0000")
+      (let [fields (nul-terminated out)]
+        (when (zero? (mod (count fields) 3))
+          (vec (for [[scope origin entry] (partition 3 fields)
+                     :let [[key value] (str/split entry #"\n" 2)]]
+                 {:key key :value value :scope (keyword scope) :origin origin})))))))
+
+(defn config-key
+  "The form in which git prints a key. Only the subsection, between the first and
+  the last dot, is case-sensitive."
+  [key]
+  (let [start (str/index-of key ".")
+        end (str/last-index-of key ".")]
+    (str (str/lower-case (subs key 0 start))
+         (subs key start end)
+         (str/lower-case (subs key end)))))
