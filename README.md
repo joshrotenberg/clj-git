@@ -285,7 +285,8 @@ This is enough to list the operations with their options, without a registry:
   sends an empty or one-line answer that is not from git, the result is an empty
   repository and no error.
 - `remove-worktree!` also deletes ignored files.
-- `config` returns values as they are, with any secret that they contain.
+- `config` replaces the credentials that it recognizes with `REDACTED`. It cannot
+  recognize a secret under an ordinary name.
 
 ## Examples
 
