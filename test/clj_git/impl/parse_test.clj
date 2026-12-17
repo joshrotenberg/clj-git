@@ -6,7 +6,8 @@
             [clojure.test.check :as tc]
             [clojure.test.check.generators :as gen]
             [clojure.test.check.properties :as prop]
-            [malli.core :as m]))
+            [malli.core :as m])
+  (:import [java.util Locale]))
 
 (deftest chomp
   (are [in out] (= out (parse/chomp in))
@@ -191,3 +192,11 @@
     parse/stashes (z "stash@{0}" "s" "d"))
   (testing "counts for a file that is not in the list of changes"
     (is (nil? (parse/changed-files (z ":100644 100644 01e79c3 0000000 M" "a" "1\t1\tb"))))))
+
+(deftest config-keys-do-not-depend-on-the-language-of-the-user
+  ;; In Turkish, the lower case of I is not i.
+  (let [default (Locale/getDefault)]
+    (try
+      (Locale/setDefault (Locale/forLanguageTag "tr"))
+      (is (= "include.MY.ID.insteadof" (parse/config-key "INCLUDE.MY.ID.INSTEADOF")))
+      (finally (Locale/setDefault default)))))

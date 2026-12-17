@@ -8,8 +8,27 @@ Newest interval first. The remaining work list is at the top.
 
 ## For the owner
 
-- No remote is configured. CI has not run on GitHub.
+- The remote is `joshrotenberg/clj-git` on GitHub, since 2026-12-17.
+- CI has not run yet, so no test has run on Linux.
 - There is no license file.
+
+## Interval 20: language of the user (2026-12-17)
+
+- Library: both
+- Objective: results do not depend on the environment of the user.
+- Acceptance: `bb ci` passes in a new clone with an empty home directory and only
+  the variables of a CI runner. The suites pass with a Turkish locale. A test in
+  each library fails without the change.
+- Implemented: `config` makes a key lower case with `Locale/ROOT`.
+- Found: with a Turkish locale, `config` with a `:key` such as `INIT.defaultBranch`
+  used a key that git never prints, because the lower case of `I` is not `i`.
+- Verification: `bb ci` passes on both runtimes and with the user configuration.
+  79 tests with 2946 assertions in each run, also with a Turkish locale. The run
+  in the clean environment passed before this change.
+- Open problems: the clean environment was on macOS, so it does not replace a run
+  on Linux.
+- Commit: merged to local `main`. Not pushed.
+- Next: a last review of both repositories.
 
 ## Interval 19: errors of HTTP remotes (2026-12-17)
 

@@ -1,7 +1,13 @@
 (ns clj-git.impl.parse
   "Pure functions from git output to data. A function returns nil when the
   output does not have the expected form."
-  (:require [clojure.string :as str]))
+  (:require [clojure.string :as str])
+  (:import [java.util Locale]))
+
+(defn- lower-case
+  "`str/lower-case` uses the language of the user. In Turkish, I does not become i."
+  [s]
+  (.toLowerCase ^String s Locale/ROOT))
 
 (defn chomp
   "Remove one trailing newline. Paths can end in whitespace, so do not trim."
@@ -502,9 +508,9 @@
   [key]
   (let [start (str/index-of key ".")
         end (str/last-index-of key ".")]
-    (str (str/lower-case (subs key 0 start))
+    (str (lower-case (subs key 0 start))
          (subs key start end)
-         (str/lower-case (subs key end)))))
+         (lower-case (subs key end)))))
 
 (defn created?
   "Whether `git init` made a new repository. Nil for other output."
