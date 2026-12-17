@@ -29,7 +29,8 @@ Newest interval first. The remaining work list is at the top.
 - Open problems: content that is not UTF-8 is changed in `diff` and `patch`, so
   such a patch may not apply. `diff` reads the whole output into memory.
 - Decisions: see the Diffs section of `docs/DESIGN.md`. There is no option to
-  ignore whitespace, because git then leaves files out of the patch.
+  ignore whitespace yet. With `-w`, git 2.54 leaves a file with only whitespace
+  changes out of the whole output, so the parser should not need a change.
 - Commit: merged to local `main`. Not pushed, because there is no remote.
 - Next: issues in clj-gh, with the naming rules for normalized fields. Then
   show, branches and tags here.
