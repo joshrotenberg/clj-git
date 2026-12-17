@@ -12,6 +12,23 @@ Newest interval first. The remaining work list is at the top.
 - CI has not run yet, so no test has run on Linux.
 - There is no license file.
 
+## Interval 21: end of a JVM program (2026-12-17)
+
+- Library: both
+- Objective: a JVM program that uses the library can exit at once.
+- Acceptance: the delay is measured, and the README says how to avoid it.
+- Implemented: a paragraph in the README.
+- Found: after one call, a JVM program took 60 seconds to exit, because the
+  threads that read the output of the process are agent threads. With
+  `(shutdown-agents)` at the end it took less than one second.
+- Verification: measured with `clojure -M` before and after. Also, 200 parallel
+  calls of `status`, `log` and `branches` of clj-git gave equal results on both
+  runtimes, and the libraries compile without reflection warnings. `bb ci` passes.
+- Decisions: the library does not stop the threads, because the program can use
+  them for other work. `clojure.java.shell` has the same behavior and advice.
+- Commit: pull request, from this interval on.
+- Next: the plan for 0.1.0.
+
 ## Interval 20: language of the user (2026-12-17)
 
 - Library: both
