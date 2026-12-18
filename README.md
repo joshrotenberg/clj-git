@@ -67,6 +67,12 @@ Paths are relative to the top of the work tree, in results and in options.
 
 (git/current-branch {:cwd "/work/app"})
 ;; => {:name "main" :oid "9fceb02..." :detached? false :unborn? false}
+
+(git/count-commits {:cwd "/work/app" :rev "main..topic"})
+;; => 3
+
+(git/ahead-behind {:cwd "/work/app" :rev "topic" :base "origin/main"})
+;; => {:ahead 3 :behind 1}
 ```
 
 Four operations compare states. They take the same options:
@@ -158,12 +164,13 @@ Functions that change a repository end in `!`.
 ;; => {:oid "9fceb02..." :subject "Add a readme" :parents [] ...}
 ```
 
-`commit!` takes only what is staged. Without staged changes it throws
-`:nothing-to-commit`.
+`commit!` takes only what is staged, or with `:paths` only those paths as they
+are in the work tree. Without changes it throws `:nothing-to-commit`.
 
 ```clojure
 (git/create-branch! {:cwd "/work/app" :name "feat/x" :from "main"})
 (git/switch! {:cwd "/work/app" :branch "feat/x"})
+(git/delete-branch! {:cwd "/work/app" :name "old"})
 (git/create-tag! {:cwd "/work/app" :name "v1.0" :message "Release 1.0"})
 
 (git/merge! {:cwd "/work/app" :rev "feat/x" :fast-forward :never})

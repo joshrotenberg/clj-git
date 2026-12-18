@@ -49,6 +49,41 @@
           (is (= before (repo/sh dir "for-each-ref")))
           (is (= "main" (repo/sh dir "symbolic-ref" "--short" "HEAD"))))))))
 
+(deftest delete-branch
+  (with-temp-dir [root]
+    (let [dir (str root "/work")
+          _ (do (.mkdirs (io/file dir)) (repo/init! dir) (repo/commit-file! dir "a" "1" "one"))
+          delete! #(git/delete-branch! (apply opts dir %&))
+          kind (kind-of git/delete-branch! dir)
+          heads #(repo/sh dir "for-each-ref" "--format=%(refname:short)" "refs/heads")]
+      (repo/sh dir "branch" "merged")
+      (repo/sh dir "branch" "feat/☃")
+      (repo/sh dir "switch" "-q" "-c" "ahead")
+      (repo/commit-file! dir "b" "1" "two")
+      (repo/sh dir "switch" "-q" "main")
+      (testing "a merged branch"
+        (is (nil? (delete! :name "merged")))
+        (is (nil? (delete! :name "feat/☃"))))
+      (testing "errors change nothing"
+        (let [before (repo/sh dir "for-each-ref")]
+          (are [kind* more] (= kind* (apply kind (mapcat identity more)))
+            :not-merged {:name "ahead"}
+            :branch-in-use {:name "main"}
+            :unknown-revision {:name "nope"}
+            :invalid-options {}
+            :invalid-options {:name "-D"}
+            :invalid-options {:name "x" :force? "yes"})
+          (is (= before (repo/sh dir "for-each-ref")))))
+      (testing "a branch in another work tree"
+        (repo/sh dir "worktree" "add" "-q" (str root "/linked") "ahead")
+        (is (= :branch-in-use (kind :name "ahead" :force? true)))
+        (repo/sh dir "worktree" "remove" (str root "/linked")))
+      (testing "force deletes a branch that is not merged"
+        (let [oid (rev dir "ahead")]
+          (is (nil? (delete! :name "ahead" :force? true)))
+          (is (= "main" (heads)))
+          (is (= "commit" (repo/sh dir "cat-file" "-t" oid)) "the commits stay"))))))
+
 (deftest switch
   (with-temp-dir [dir]
     (let [work (str dir "/work")

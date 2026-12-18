@@ -53,6 +53,35 @@
       (are [rev] (= :invalid-options (kind rev))
         "" "--batch-all-objects" "HEAD\nmain" "HEAD\n"))))
 
+(deftest counts
+  (with-temp-dir [dir]
+    (repo/init! dir)
+    (let [count! #(git/count-commits (apply opts dir %&))
+          compare! #(git/ahead-behind (apply opts dir %&))
+          kind (fn [f & more] (:kind (failure #(f (apply opts dir more)))))]
+      (is (= :unknown-revision (kind git/count-commits :rev "HEAD")) "no commits")
+      (repo/commit-file! dir "a" "1" "one")
+      (repo/commit-file! dir "a" "2" "two")
+      (repo/sh dir "switch" "-q" "-c" "topic" "main~1")
+      (repo/commit-file! dir "b" "1" "three")
+      (repo/commit-file! dir "b" "2" "four")
+      (repo/commit-file! dir "b" "3" "five")
+      (is (= 2 (count! :rev "main")))
+      (is (= 3 (count! :rev "main..topic")))
+      (is (= 0 (count! :rev "topic..topic")))
+      (is (= 4 (count! :rev "main...topic")))
+      (is (= {:ahead 3 :behind 1} (compare! :rev "topic" :base "main")))
+      (is (= {:ahead 1 :behind 3} (compare! :rev "main" :base "topic")))
+      (is (= {:ahead 0 :behind 0} (compare! :rev "main" :base "main")))
+      (are [k f more] (= k (apply kind f (mapcat identity more)))
+        :unknown-revision git/count-commits {:rev "nope"}
+        :unknown-revision git/ahead-behind {:rev "nope" :base "main"}
+        :unknown-revision git/ahead-behind {:rev "main" :base "nope"}
+        :invalid-options git/count-commits {}
+        :invalid-options git/count-commits {:rev "--all"}
+        :invalid-options git/ahead-behind {:rev "main"}
+        :invalid-options git/ahead-behind {:rev "a..b" :base "main"}))))
+
 (deftest log
   (with-temp-dir [dir]
     (repo/init! dir)

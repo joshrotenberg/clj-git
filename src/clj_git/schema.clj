@@ -410,6 +410,25 @@
    [:from {:optional true} SingleRev]
    [:track? {:optional true} :boolean]))
 
+(def DeleteBranchOptions
+  (options
+   [:name RefName]
+   [:force? {:optional true} :boolean]))
+
+(def CountCommitsOptions
+  (options
+   [:rev Rev]))
+
+(def AheadBehindOptions
+  (options
+   [:rev SingleRev]
+   [:base SingleRev]))
+
+(def AheadBehind
+  [:map {:closed true}
+   [:ahead [:int {:min 0}]]
+   [:behind [:int {:min 0}]]])
+
 (def SwitchOptions
   "Either `:branch` or `:detach` is required."
   (options
@@ -574,6 +593,7 @@
    :conflict
    :already-exists
    :branch-in-use
+   :not-merged
    :would-overwrite
    :not-fast-forward
    :operation-in-progress

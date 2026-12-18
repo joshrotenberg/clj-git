@@ -14,6 +14,13 @@
   [s]
   (if (str/ends-with? s "\n") (subs s 0 (dec (count s))) s))
 
+(defn counts
+  "Parse `rev-list --count` output: one or more counts on one line, separated by
+  tabs, as a vector of numbers."
+  [s]
+  (when-let [[_ line] (re-matches #"(\d+(?:\t\d+)*)\n?" s)]
+    (mapv parse-long (str/split line #"\t"))))
+
 (defn- oid? [s]
   (boolean (and s (re-matches #"[0-9a-f]{40}|[0-9a-f]{64}" s))))
 

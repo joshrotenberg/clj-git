@@ -35,9 +35,12 @@ see the newest interval.
   supported, behind explicit options and marked by this metadata. clj-gh has
   `:clj-gh/effect` without `:destructive`; it adds the value with its first
   delete.
-- Verification: `bb ci` passes, 80 tests with 3093 assertions on each runtime.
-- Next: `delete-branch!`, commit counts, and the result of `fetch!` for a refspec
-  without a destination, which banco needs.
+- Verification: `bb ci` passes, 82 tests with 3265 assertions on each runtime.
+- Also: `delete-branch!` (`:force?` is a destructive option), `count-commits`,
+  `ahead-behind`, and the new error kind `:not-merged`. `fetch!` already returned
+  `FETCH_HEAD` for a refspec without a destination; the docstring and a test now
+  say so, because banco fetches `pull/N/head` this way.
+- Next: banco replaces `banco.git` with these functions.
 
 ## Interval 22: known limits and the plan for 0.1.0 (2026-12-17)
 

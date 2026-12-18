@@ -179,6 +179,38 @@
   (error/check-options! :current-branch schema/CurrentBranchOptions opts)
   (current-branch* :current-branch opts))
 
+(defn- counts [op opts args n]
+  (let [result (apply git op opts args)
+        found (parse/counts (:out result))]
+    (parsed op result (when (= n (count found)) found))))
+
+(defn count-commits
+  "Count the commits that a revision or a range has, as `log` would list them.
+
+  - `:rev` such as `\"HEAD\"` or `\"main..topic\"` (required)
+
+  Returns a number. Throws `:unknown-revision`."
+  {:clj-git/effect :read
+   :malli/schema [:=> [:cat schema/CountCommitsOptions] [:int {:min 0}]]}
+  [opts]
+  (error/check-options! :count-commits schema/CountCommitsOptions opts)
+  (first (counts :count-commits opts (args/count-commits opts) 1)))
+
+(defn ahead-behind
+  "Compare two commits by the commits that only one of them has.
+
+  - `:rev` such as a branch (required)
+  - `:base` what to compare with, such as `\"origin/main\"` (required)
+
+  Returns `{:ahead :behind}`: the number of commits in `:rev` and not in `:base`,
+  and in `:base` and not in `:rev`. Throws `:unknown-revision`."
+  {:clj-git/effect :read
+   :malli/schema [:=> [:cat schema/AheadBehindOptions] schema/AheadBehind]}
+  [opts]
+  (error/check-options! :ahead-behind schema/AheadBehindOptions opts)
+  (let [[ahead behind] (counts :ahead-behind opts (args/ahead-behind opts) 2)]
+    {:ahead ahead :behind behind}))
+
 (defn log
   "List commits, newest first.
 
@@ -538,6 +570,25 @@
   (let [result (apply git :create-branch! opts (args/branch name))]
     (parsed :create-branch! result (first (parse/branches (:out result))))))
 
+(defn delete-branch!
+  "Delete a local branch. Its commits stay in the repository.
+
+  - `:name` (required)
+  - `:force?` delete it also when its commits are not merged. Commits that no
+    other branch or tag has can then be lost.
+
+  Without `:force?`, the branch must be merged into its upstream, or into HEAD
+  when it has none. Returns nil. Throws `:not-merged`, `:branch-in-use` when a
+  work tree has it checked out, or `:unknown-revision` when there is no such
+  branch."
+  {:clj-git/effect :write
+   :clj-git/destructive-options #{:force?}
+   :malli/schema [:=> [:cat schema/DeleteBranchOptions] :nil]}
+  [opts]
+  (error/check-options! :delete-branch! schema/DeleteBranchOptions opts)
+  (apply git :delete-branch! opts (args/delete-branch opts))
+  nil)
+
 (defn switch!
   "Switch the work tree to another branch or commit.
 
@@ -780,7 +831,9 @@
     (default: the user's `fetch.prune`, or else false). Tags always stay.
 
   Returns the changed refs, each with `:ref`, `:result`, `:old-oid` and
-  `:new-oid`. Empty means that nothing changed. Submodules are not fetched.
+  `:new-oid`. Empty means that nothing changed. A refspec without a destination,
+  such as `\"refs/pull/1/head\"`, gives an item for `\"FETCH_HEAD\"` with the
+  commit in `:new-oid`, each time. Submodules are not fetched.
 
   Throws `:rejected` when git refuses to change a local ref. `:updates` in the
   error data has the result for every ref. Also throws `:remote-not-found`,
