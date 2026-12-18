@@ -412,7 +412,9 @@
 
 (def DeleteBranchOptions
   (options
-   [:name RefName]
+   [:name [:and RefName
+           [:re {:error/message "must be the name of a branch, not @{-N}"}
+            "^(?!@\\{)"]]]
    [:force? {:optional true} :boolean]))
 
 (def CountCommitsOptions
@@ -506,10 +508,16 @@
    [:depth {:optional true} [:int {:min 1}]]
    [:bare? {:optional true} :boolean]))
 
+(def FetchRefspec
+  "`main`, `refs/pull/1/head` or `remote:local`. The form that forces (`+main`) is
+  not allowed, because it can replace a local branch and lose its commits."
+  [:re {:error/message "must be a name or remote:local, without a leading + or - and without white space"}
+   "^(?![-+])[^\\x00\\s]+\\z"])
+
 (def FetchOptions
   (options
    [:remote RemoteName]
-   [:refspecs {:optional true} [:vector {:min 1} RefName]]
+   [:refspecs {:optional true} [:vector {:min 1} FetchRefspec]]
    [:prune? {:optional true} :boolean]))
 
 (def FetchedRef

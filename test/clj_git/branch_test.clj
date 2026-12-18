@@ -72,6 +72,7 @@
             :unknown-revision {:name "nope"}
             :invalid-options {}
             :invalid-options {:name "-D"}
+            :invalid-options {:name "@{-1}" :force? true}
             :invalid-options {:name "x" :force? "yes"})
           (is (= before (repo/sh dir "for-each-ref")))))
       (testing "a branch in another work tree"

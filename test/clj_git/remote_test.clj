@@ -102,6 +102,8 @@
         (let [error (failure #(git/fetch! (opts b :remote remote :refspecs ["main:mine"])))]
           (is (= :rejected (:kind error)))
           (is (= [["refs/heads/mine" :rejected]] (map (juxt :ref :result) (:updates error)))))
+        (is (= (rev a "main") (rev b "mine")))
+        (is (= :invalid-options (kind :remote remote :refspecs ["+main:mine"])))
         (is (= (rev a "main") (rev b "mine"))))
       (is (= :unknown-revision (kind :remote "origin" :refspecs ["nope"])))
       (is (= :remote-not-found (kind :remote "nope")))

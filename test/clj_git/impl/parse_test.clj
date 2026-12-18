@@ -9,6 +9,15 @@
             [malli.core :as m])
   (:import [java.util Locale]))
 
+(deftest counts
+  (is (= [3] (parse/counts "3\n")))
+  (is (= [3 0] (parse/counts "3\t0\n")))
+  (is (= [12] (parse/counts "12")))
+  (is (nil? (parse/counts "")))
+  (is (nil? (parse/counts "3 0\n")))
+  (is (nil? (parse/counts "-1\n")))
+  (is (nil? (parse/counts "3\n4\n"))))
+
 (deftest chomp
   (are [in out] (= out (parse/chomp in))
     "a\n" "a", "a" "a", "a \n\n" "a \n", "" ""))

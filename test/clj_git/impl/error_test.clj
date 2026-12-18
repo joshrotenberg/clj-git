@@ -21,6 +21,15 @@
     "ERROR: Repository not found.\nfatal: Could not read from remote repository." :remote-not-found
     "fatal: unable to access 'https://host/x/': Could not resolve host: host" :remote-unavailable
     "ssh: connect to host h port 22: Connection refused\nfatal: Could not read from remote repository." :remote-unavailable
+    "error: The branch 'x' is not fully merged.\nIf you are sure" :not-merged
+    "error: the branch 'x' is not fully merged\nhint: If you are sure" :not-merged
+    "error: Cannot delete branch 'x' checked out at '/p'" :branch-in-use
+    "error: cannot delete branch 'x' used by worktree at '/p'" :branch-in-use
+    "error: cannot delete branch 'x' used by worktree at '/p' for bisect" :branch-in-use
+    "error: branch 'x' not found." :unknown-revision
+    "error: branch 'x' not found" :unknown-revision
+    "fatal: cannot do a partial commit during a merge." :operation-in-progress
+    "fatal: cannot do a partial commit during a cherry-pick." :operation-in-progress
     "" :command-failed))
 
 (deftest summarizes-output

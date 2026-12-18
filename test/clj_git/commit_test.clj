@@ -207,5 +207,8 @@
       (is (str/includes? (slurp (io/file dir "a")) "<<<<<<<")))
     (repo/write! dir "a" "4\n")
     (git/stage! (opts dir :paths ["a"]))
+    (is (= :operation-in-progress
+           (:kind (failure #(git/commit! (opts dir :message "x" :paths ["a"]))))))
+    (is (.exists (io/file dir ".git/MERGE_HEAD")))
     (is (= 2 (count (:parents (git/commit! (opts dir :message "merge"))))))
     (is (not (.exists (io/file dir ".git/MERGE_HEAD"))))))

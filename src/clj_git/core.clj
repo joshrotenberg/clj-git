@@ -536,7 +536,9 @@
   - `:allow-empty?` allow a commit without changes
   - `:paths` commit only these files and directories, as they are in the work
     tree. Other staged changes stay staged and are not in the commit. A path
-    must be known to git: stage a new file first. Deletions are included.
+    must be known to git: stage a new file first. Deletions are included. Git
+    does not allow this during a merge or a cherry-pick:
+    `:operation-in-progress`.
 
   Hooks and signing work as configured. Returns the new commit as in `log`.
   Throws `:nothing-to-commit`, `:conflict` when the index has conflicts,
@@ -573,7 +575,7 @@
 (defn delete-branch!
   "Delete a local branch. Its commits stay in the repository.
 
-  - `:name` (required)
+  - `:name` (required). `@{-1}` and the like are not allowed.
   - `:force?` delete it also when its commits are not merged. Commits that no
     other branch or tag has can then be lost.
 
@@ -752,7 +754,8 @@
 
 (defn stash-pop!
   "Apply a stash as `stash-apply!` does, and then remove it. Git keeps the stash
-  after an error."
+  after an error. Without `:staged?`, a file that was staged in a different
+  version than in the work tree comes back in the work tree version only."
   {:clj-git/effect :write
    :malli/schema [:=> [:cat schema/StashApplyOptions] :nil]}
   [opts]
@@ -826,7 +829,8 @@
   change, unless a refspec names a local branch.
 
   - `:remote` name of a remote, or a URL (required)
-  - `:refspecs` such as `[\"main\"]` (default: the configured ones)
+  - `:refspecs` such as `[\"main\"]` (default: the configured ones). The form
+    that forces, `+main:mine`, is not allowed.
   - `:prune?` remove remote-tracking branches that do not exist on the remote
     (default: the user's `fetch.prune`, or else false). Tags always stay.
 

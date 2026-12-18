@@ -169,6 +169,10 @@ setting there when it can change what an operation does.
 - A `:write` function whose options can make one call destructive lists those
   keys in `:clj-git/destructive-options`, such as `#{:force-with-lease}`. A
   call without them is a `:write`. A destructive option is never a default.
+- Not destructive: removing a remote-tracking branch (`:prune?`), because the
+  commits are on the remote; and replacing a staged version of a file with the
+  version in the work tree (`unstage!`, `stash-pop!` without `:staged?`),
+  because the change itself stays.
 - The metadata is enough for documentation, validation and a list of operations.
   Descriptions of single options are only in the docstrings. They are not copied
   to the schemas, because there would be two texts to maintain.
