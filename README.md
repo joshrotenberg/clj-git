@@ -263,15 +263,26 @@ When git ran, the data also has `:args`, `:exit`, `:out` and `:err`.
 
 `clj-git.schema` holds Malli schemas as plain data. Public functions refer to
 them in `:malli/schema` metadata. The library does not depend on Malli.
+`:clj-git/effect` metadata says what a function does: `:read`, `:write`,
+`:destructive`, `:unknown` for `exec`, which runs any git command, or `:none`.
+A destructive function can discard work that git cannot easily give back, such
+as changes that were not committed, a stash or ignored files. A `:write`
+function lists the options that make a call destructive in
+`:clj-git/destructive-options`.
 This is enough to list the operations with their options, without a registry:
 
 ```clojure
 (for [[sym v] (ns-publics 'clj-git.core)]
   {:name sym
-   :changes-something? (clojure.string/ends-with? (name sym) "!")
+   :effect (:clj-git/effect (meta v))
+   :destructive-options (:clj-git/destructive-options (meta v))
    :doc (:doc (meta v))
    :contract (:malli/schema (meta v))})
 ```
+
+Decide from `:effect`, not from the name. The common options `:program`, `:env`
+and `:cwd` choose what runs on your machine, so a program that takes options
+from someone else should not pass these on.
 
 ## Known limits
 

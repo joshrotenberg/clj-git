@@ -169,12 +169,13 @@
 (defn commit
   "The message goes to standard input. The flags replace user configuration that
   would change or mislabel it."
-  [{:keys [message amend? allow-empty?]}]
+  [{:keys [message amend? allow-empty? paths]}]
   (cond-> ["-c" "i18n.commitEncoding=UTF-8" "commit" "--quiet"]
     amend? (conj "--amend")
     allow-empty? (conj "--allow-empty")
     message (conj "--cleanup=whitespace" "--file=-")
-    (not message) (conj "--no-edit")))
+    (not message) (conj "--no-edit")
+    paths (-> (conj "--only") (into (pathspecs paths)))))
 
 (defn create-branch [{:keys [name from track?] :or {from "HEAD"}}]
   (-> ["branch"]

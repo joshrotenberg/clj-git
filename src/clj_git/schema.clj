@@ -395,7 +395,8 @@
   (options
    [:message {:optional true} Message]
    [:amend? {:optional true} :boolean]
-   [:allow-empty? {:optional true} :boolean]))
+   [:allow-empty? {:optional true} :boolean]
+   [:paths {:optional true} Paths]))
 
 (def RefName
   "The name of a new or existing branch or tag. Git checks the rest of its

@@ -160,6 +160,15 @@ setting there when it can change what an operation does.
 - Public functions carry `:malli/schema` metadata. A test goes through all of them
   and compares the docstring with the schema. Another test calls each one with
   random valid options, and checks that no value can be read as a flag.
+- `:clj-git/effect` metadata is `:read`, `:write`, `:destructive`, `:unknown` or
+  `:none`. Every name that ends in `!` is `:write` or `:destructive`, and only
+  those. `:destructive` means that a call can discard work that git cannot
+  easily give back: changes that were not committed, untracked or ignored
+  files, a stash, or commits that nothing else refers to. `exec` is `:unknown`,
+  because it runs any git command. A test checks this for every public var.
+- A `:write` function whose options can make one call destructive lists those
+  keys in `:clj-git/destructive-options`, such as `#{:force-with-lease}`. A
+  call without them is a `:write`. A destructive option is never a default.
 - The metadata is enough for documentation, validation and a list of operations.
   Descriptions of single options are only in the docstrings. They are not copied
   to the schemas, because there would be two texts to maintain.

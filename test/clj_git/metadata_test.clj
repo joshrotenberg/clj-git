@@ -52,6 +52,30 @@
       (is (= 1 (count arglists)))
       (is (= :=> (m/type (m/schema schema)))))))
 
+(def destructive
+  "The functions that can discard work whatever their options are."
+  '#{abort-cherry-pick! abort-merge! remove-worktree! stash-drop!})
+
+(deftest effects
+  ;; A caller that admits operations by their effect must never see a function
+  ;; that can change something as a read, or one that can discard work as a
+  ;; plain write.
+  (doseq [[sym v] (ns-publics 'clj-git.core)
+          :let [{effect :clj-git/effect risky :clj-git/destructive-options} (meta v)]]
+    (testing sym
+      (is (#{:none :read :write :destructive :unknown} effect))
+      (is (= (str/ends-with? (name sym) "!") (contains? #{:write :destructive} effect)))
+      (is (= (contains? destructive sym) (= :destructive effect)))
+      (when risky
+        (is (= :write effect))
+        (is (set? risky))
+        (is (seq risky))
+        (is (set/subset? risky (option-keys v)))
+        (is (set/subset? risky (mentioned (:doc (meta v)))) "documented"))))
+  (is (= :unknown (:clj-git/effect (meta #'core/exec))))
+  (is (= :none (:clj-git/effect (meta #'core/error-data))))
+  (is (= #{:force-with-lease} (:clj-git/destructive-options (meta #'core/push!)))))
+
 (deftest docstrings-and-schemas-agree
   (doseq [[sym v] functions
           :let [doc (:doc (meta v))

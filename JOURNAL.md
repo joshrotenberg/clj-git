@@ -4,7 +4,8 @@ Newest interval first. The remaining work list is at the top.
 
 ## Remaining work
 
-Plan for 0.1.0. There are no new features in it.
+Plan for 0.1.0. The owner chose on 2026-12-18 to add what banco needs first:
+see the newest interval.
 
 1. Choose a license, and add it with a changelog.
 2. Choose how to publish. Proposal: git tags, and Clojars later.
@@ -17,6 +18,26 @@ Plan for 0.1.0. There are no new features in it.
 - The remote is `joshrotenberg/clj-git` on GitHub, since 2026-12-17.
 - CI passes on Linux and macOS.
 - There is no license file.
+
+## Interval 23: effects and commits of some paths (2026-12-18)
+
+- Library: clj-git
+- Objective: a caller can admit operations by effect, and banco can replace its
+  own `commit-paths!` with `commit!`.
+- Acceptance: every public var has `:clj-git/effect`, and a test checks the rule
+  for names with `!`. `commit!` with `:paths` commits those paths only, from the
+  work tree, and leaves other staged changes staged.
+- Implemented: `:clj-git/effect` (`:read`, `:write`, `:destructive`, `:unknown`,
+  `:none`) and `:clj-git/destructive-options` (`push!` has
+  `#{:force-with-lease}`). `:destructive`: `stash-drop!`, `remove-worktree!`,
+  `abort-merge!`, `abort-cherry-pick!`. `commit!` takes `:paths` (`--only`).
+- Decisions: the owner chose on 2026-12-17 that destructive operations are
+  supported, behind explicit options and marked by this metadata. clj-gh has
+  `:clj-gh/effect` without `:destructive`; it adds the value with its first
+  delete.
+- Verification: `bb ci` passes, 80 tests with 3093 assertions on each runtime.
+- Next: `delete-branch!`, commit counts, and the result of `fetch!` for a refspec
+  without a destination, which banco needs.
 
 ## Interval 22: known limits and the plan for 0.1.0 (2026-12-17)
 

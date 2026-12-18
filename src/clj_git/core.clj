@@ -32,7 +32,8 @@
 (defn error-data
   "The structured data of an exception thrown by this library, or nil for any
   other exception."
-  {:malli/schema [:=> [:cat :any] [:maybe schema/ErrorData]]}
+  {:clj-git/effect :none
+   :malli/schema [:=> [:cat :any] [:maybe schema/ErrorData]]}
   [e]
   (let [data (ex-data e)]
     (when (= :clj-git/error (:type data)) data)))
@@ -45,7 +46,8 @@
   - `:check?` throw when the exit status is not zero (default true)
 
   Returns `{:args :exit :out :err}`."
-  {:malli/schema [:=> [:cat schema/ExecOptions] schema/ExecResult]}
+  {:clj-git/effect :unknown
+   :malli/schema [:=> [:cat schema/ExecOptions] schema/ExecResult]}
   [opts]
   (error/check-options! :exec schema/ExecOptions opts)
   (let [run (if (:check? opts true) process/run-ok process/run)]
@@ -77,14 +79,16 @@
   - `:object-format` `:sha1` or `:sha256`
 
   Throws `:not-a-repository` outside a repository. See `discover`."
-  {:malli/schema [:=> [:cat schema/RepositoryOptions] schema/Repository]}
+  {:clj-git/effect :read
+   :malli/schema [:=> [:cat schema/RepositoryOptions] schema/Repository]}
   [opts]
   (error/check-options! :repository schema/RepositoryOptions opts)
   (repository* :repository opts))
 
 (defn discover
   "Like `repository`, but return nil when `:cwd` is not in a repository."
-  {:malli/schema [:=> [:cat schema/RepositoryOptions] [:maybe schema/Repository]]}
+  {:clj-git/effect :read
+   :malli/schema [:=> [:cat schema/RepositoryOptions] [:maybe schema/Repository]]}
   [opts]
   (error/check-options! :discover schema/RepositoryOptions opts)
   (try
@@ -116,7 +120,8 @@
 
   Each entry has `:path` and `:status`. Renamed and copied entries also have
   `:orig-path` and `:similarity`."
-  {:malli/schema [:=> [:cat schema/StatusOptions] schema/Status]}
+  {:clj-git/effect :read
+   :malli/schema [:=> [:cat schema/StatusOptions] schema/Status]}
   [{:keys [ignored?] :as opts}]
   (error/check-options! :status schema/StatusOptions opts)
   (let [result (apply git :status opts (args/status opts))]
@@ -141,7 +146,8 @@
   Returns `{:oid :type}`. An annotated tag resolves to the tag object. Use
   `\"v1^{commit}\"` for the commit it points to. Throws `:unknown-revision` when
   there is no such object or an abbreviated id is ambiguous."
-  {:malli/schema [:=> [:cat schema/ResolveRevOptions] schema/ResolvedRev]}
+  {:clj-git/effect :read
+   :malli/schema [:=> [:cat schema/ResolveRevOptions] schema/ResolvedRev]}
   [{:keys [rev] :as opts}]
   (error/check-options! :resolve-rev schema/ResolveRevOptions opts)
   (or (resolve-rev* :resolve-rev opts rev)
@@ -167,7 +173,8 @@
   Returns `{:name :oid :detached? :unborn?}`. `:name` is nil when HEAD is
   detached. `:oid` is nil when the branch has no commits. These keys have the
   same meaning in the `:branch` of `status`."
-  {:malli/schema [:=> [:cat schema/CurrentBranchOptions] schema/CurrentBranch]}
+  {:clj-git/effect :read
+   :malli/schema [:=> [:cat schema/CurrentBranchOptions] schema/CurrentBranch]}
   [opts]
   (error/check-options! :current-branch schema/CurrentBranchOptions opts)
   (current-branch* :current-branch opts))
@@ -189,7 +196,8 @@
   Returns a vector of commits with `:oid`, `:tree`, `:parents`, `:author`,
   `:committer`, `:subject` and `:message` (the whole message). The vector is
   empty when the current branch has no commits."
-  {:malli/schema [:=> [:cat schema/LogOptions] schema/Log]}
+  {:clj-git/effect :read
+   :malli/schema [:=> [:cat schema/LogOptions] schema/Log]}
   [opts]
   (error/check-options! :log schema/LogOptions opts)
   (try
@@ -228,7 +236,8 @@
   `:orig-path` and `:similarity`. Counts are nil for binary files. A conflicted
   file has the status `:unmerged`. Untracked files are not part of a diff. See
   `status`."
-  {:malli/schema [:=> [:cat schema/ChangedFilesOptions] schema/ChangedFiles]}
+  {:clj-git/effect :read
+   :malli/schema [:=> [:cat schema/ChangedFilesOptions] schema/ChangedFiles]}
   [opts]
   (diff-result :changed-files schema/ChangedFilesOptions opts
                args/changed-files parse/changed-files))
@@ -237,7 +246,8 @@
   "Count changed files and lines. Takes the options of `changed-files`.
 
   Returns `{:files :additions :deletions}`. Binary files count as files only."
-  {:malli/schema [:=> [:cat schema/ChangedFilesOptions] schema/DiffStat]}
+  {:clj-git/effect :read
+   :malli/schema [:=> [:cat schema/ChangedFilesOptions] schema/DiffStat]}
   [opts]
   (parse/diff-stat (diff-result :diff-stat schema/ChangedFilesOptions opts
                                 args/changed-files parse/changed-files)))
@@ -252,7 +262,8 @@
   `:lines`, a vector of `[kind text]` where kind is `:context`, `:added` or
   `:deleted`. `:old-no-newline?` and `:new-no-newline?` tell that the file ends
   there without a newline. Binary and conflicted files have no hunks."
-  {:malli/schema [:=> [:cat schema/DiffOptions] schema/Diff]}
+  {:clj-git/effect :read
+   :malli/schema [:=> [:cat schema/DiffOptions] schema/Diff]}
   [opts]
   (diff-result :diff schema/DiffOptions opts args/diff parse/diff))
 
@@ -260,7 +271,8 @@
   "The difference as patch text that `git apply` accepts, with binary changes.
   Takes the options of `changed-files`, and `:context` as in `diff`. Returns an
   empty string when nothing differs."
-  {:malli/schema [:=> [:cat schema/DiffOptions] :string]}
+  {:clj-git/effect :read
+   :malli/schema [:=> [:cat schema/DiffOptions] :string]}
   [opts]
   (diff-result :patch schema/DiffOptions opts args/patch identity))
 
@@ -273,7 +285,8 @@
   Returns the commit as in `log`, and `:files` as in `diff`. A merge is compared
   with its first parent. Throws `:unknown-revision` when there is no such
   commit."
-  {:malli/schema [:=> [:cat schema/ShowOptions] schema/Show]}
+  {:clj-git/effect :read
+   :malli/schema [:=> [:cat schema/ShowOptions] schema/Show]}
   [{:keys [rev] :or {rev "HEAD"} :as opts}]
   (error/check-options! :show schema/ShowOptions opts)
   (let [oid (or (:oid (resolve-rev* :show opts (str rev "^{commit}")))
@@ -295,7 +308,8 @@
   ending conversion. Throws `:unknown-revision`, `:path-not-found` (also for a
   directory or a submodule), or `:not-text` when the content is not valid
   UTF-8."
-  {:malli/schema [:=> [:cat schema/ShowFileOptions] :string]}
+  {:clj-git/effect :read
+   :malli/schema [:=> [:cat schema/ShowFileOptions] :string]}
   [{:keys [rev path encoding] :or {encoding :utf-8} :as opts}]
   (error/check-options! :show-file schema/ShowFileOptions opts)
   (let [fail (fn [kind message] (throw (error/error :show-file kind message {})))
@@ -331,7 +345,8 @@
   `:ahead`, `:behind` and `:worktree` (the directory where it is checked out).
   The counts are nil without an upstream or when the upstream is gone. A branch
   without commits is not listed. See `current-branch`."
-  {:malli/schema [:=> [:cat schema/BranchesOptions] schema/Branches]}
+  {:clj-git/effect :read
+   :malli/schema [:=> [:cat schema/BranchesOptions] schema/Branches]}
   [opts]
   (error/check-options! :branches schema/BranchesOptions opts)
   (let [result (apply git :branches opts (args/branches opts))]
@@ -344,7 +359,8 @@
   `:subject`. `:oid` is the object that the ref names. For an annotated tag that
   is the tag object, and `:target` is the `{:oid :type}` it points to. `:tagger`
   and `:subject` are nil for a lightweight tag."
-  {:malli/schema [:=> [:cat schema/TagsOptions] schema/Tags]}
+  {:clj-git/effect :read
+   :malli/schema [:=> [:cat schema/TagsOptions] schema/Tags]}
   [opts]
   (error/check-options! :tags schema/TagsOptions opts)
   (let [result (apply git :tags opts (args/tags opts))]
@@ -363,7 +379,8 @@
   bare repository. `:branch` is nil when detached or bare. A locked one has
   `:lock-reason`, which is nil when no reason was given, and a prunable one has
   `:prunable-reason`."
-  {:malli/schema [:=> [:cat schema/WorktreesOptions] schema/Worktrees]}
+  {:clj-git/effect :read
+   :malli/schema [:=> [:cat schema/WorktreesOptions] schema/Worktrees]}
   [opts]
   (error/check-options! :worktrees schema/WorktreesOptions opts)
   (worktrees* :worktrees opts))
@@ -374,7 +391,8 @@
   Each has `:name`, `:fetch-url` (nil when there is none) and `:push-urls`. These
   are the URLs that git uses, after `url.<base>.insteadOf`. Credentials in a URL
   are replaced with `REDACTED`."
-  {:malli/schema [:=> [:cat schema/RemotesOptions] schema/Remotes]}
+  {:clj-git/effect :read
+   :malli/schema [:=> [:cat schema/RemotesOptions] schema/Remotes]}
   [opts]
   (error/check-options! :remotes schema/RemotesOptions opts)
   (let [result (apply git :remotes opts (args/remotes opts))
@@ -398,7 +416,8 @@
   This covers URLs, inline credential helpers, and keys with names such as
   `token`, `password` and `extraheader`. It cannot detect a secret under another
   name."
-  {:malli/schema [:=> [:cat schema/ConfigOptions] schema/Config]}
+  {:clj-git/effect :read
+   :malli/schema [:=> [:cat schema/ConfigOptions] schema/Config]}
   [{:keys [key] :as opts}]
   (error/check-options! :config schema/ConfigOptions opts)
   (let [result (apply git :config opts (args/config opts))
@@ -422,7 +441,8 @@
 
   Returns the repository as in `repository`, and `:created?`. For an existing
   repository `:created?` is false, and git changes no history or files."
-  {:malli/schema [:=> [:cat schema/InitOptions] schema/Init]}
+  {:clj-git/effect :write
+   :malli/schema [:=> [:cat schema/InitOptions] schema/Init]}
   [{:keys [path cwd] :or {cwd "."} :as opts}]
   (error/check-options! :init! schema/InitOptions opts)
   ;; With an explicit directory, variables such as GIT_DIR do not apply.
@@ -450,7 +470,8 @@
 
   Returns nil. Throws `:path-not-found`, with nothing staged, or `:path-ignored`.
   In the second case git has staged the other paths."
-  {:malli/schema [:=> [:cat schema/StageOptions] :nil]}
+  {:clj-git/effect :write
+   :malli/schema [:=> [:cat schema/StageOptions] :nil]}
   [opts]
   (select! :stage! opts args/stage))
 
@@ -464,7 +485,8 @@
   conflict. The work tree keeps the conflict markers.
 
   Returns nil."
-  {:malli/schema [:=> [:cat schema/StageOptions] :nil]}
+  {:clj-git/effect :write
+   :malli/schema [:=> [:cat schema/StageOptions] :nil]}
   [opts]
   (select! :unstage! opts args/unstage))
 
@@ -480,12 +502,16 @@
     lines.
   - `:amend?` replace the last commit. Without `:message`, its message stays.
   - `:allow-empty?` allow a commit without changes
+  - `:paths` commit only these files and directories, as they are in the work
+    tree. Other staged changes stay staged and are not in the commit. A path
+    must be known to git: stage a new file first. Deletions are included.
 
   Hooks and signing work as configured. Returns the new commit as in `log`.
   Throws `:nothing-to-commit`, `:conflict` when the index has conflicts,
-  `:no-identity` when git does not know the author, or `:command-failed` when a
-  hook stops the commit."
-  {:malli/schema [:=> [:cat schema/CommitOptions] schema/Commit]}
+  `:no-identity` when git does not know the author, `:path-not-found` when a
+  path is not known to git, or `:command-failed` when a hook stops the commit."
+  {:clj-git/effect :write
+   :malli/schema [:=> [:cat schema/CommitOptions] schema/Commit]}
   [{:keys [message] :as opts}]
   (error/check-options! :commit! schema/CommitOptions opts)
   (when-let [[path problem] (args/commit-problem opts)]
@@ -504,7 +530,8 @@
 
   Returns the branch as in `branches`. Throws `:already-exists`. An existing
   branch never changes."
-  {:malli/schema [:=> [:cat schema/CreateBranchOptions] schema/Branch]}
+  {:clj-git/effect :write
+   :malli/schema [:=> [:cat schema/CreateBranchOptions] schema/Branch]}
   [{:keys [name] :as opts}]
   (error/check-options! :create-branch! schema/CreateBranchOptions opts)
   (apply git :create-branch! opts (args/create-branch opts))
@@ -521,7 +548,8 @@
   `:would-overwrite` when it cannot, `:unknown-revision`, `:branch-in-use` when
   another work tree has the branch, or `:operation-in-progress` during a merge.
   Nothing changes in these cases. Returns HEAD as in `current-branch`."
-  {:malli/schema [:=> [:cat schema/SwitchOptions] schema/CurrentBranch]}
+  {:clj-git/effect :write
+   :malli/schema [:=> [:cat schema/SwitchOptions] schema/CurrentBranch]}
   [opts]
   (error/check-options! :switch! schema/SwitchOptions opts)
   (when-let [[path message] (args/switch-problem opts)]
@@ -539,7 +567,8 @@
 
   Returns the tag as in `tags`. Throws `:already-exists`. An existing tag never
   changes."
-  {:malli/schema [:=> [:cat schema/CreateTagOptions] schema/Tag]}
+  {:clj-git/effect :write
+   :malli/schema [:=> [:cat schema/CreateTagOptions] schema/Tag]}
   [{:keys [name message] :as opts}]
   (error/check-options! :create-tag! schema/CreateTagOptions opts)
   (process/run-ok :create-tag! (cond-> (assoc (common opts)
@@ -569,7 +598,8 @@
   `stage!` and `commit!`, or use `abort-merge!`. The merge also stays in progress
   when a hook stops the commit, which is `:command-failed`. Throws
   `:not-fast-forward`, `:would-overwrite` or `:unknown-revision` without a change."
-  {:malli/schema [:=> [:cat schema/MergeOptions] schema/Merge]}
+  {:clj-git/effect :write
+   :malli/schema [:=> [:cat schema/MergeOptions] schema/Merge]}
   [opts]
   (error/check-options! :merge! schema/MergeOptions opts)
   (merge* :merge! opts (args/merge-rev opts)))
@@ -577,7 +607,8 @@
 (defn abort-merge!
   "End a merge that is in progress, and go back to the state before it. Conflict
   resolutions are lost. Throws when there is no merge. Returns nil."
-  {:malli/schema [:=> [:cat schema/AbortMergeOptions] :nil]}
+  {:clj-git/effect :destructive
+   :malli/schema [:=> [:cat schema/AbortMergeOptions] :nil]}
   [opts]
   (error/check-options! :abort-merge! schema/AbortMergeOptions opts)
   (git :abort-merge! opts "merge" "--abort")
@@ -598,7 +629,8 @@
   then in progress. Either resolve it and use `stage!` and `commit!`, which keeps
   the original author, or use `abort-cherry-pick!`. Throws `:would-overwrite` or
   `:unknown-revision` without a change."
-  {:malli/schema [:=> [:cat schema/CherryPickOptions] schema/Commit]}
+  {:clj-git/effect :write
+   :malli/schema [:=> [:cat schema/CherryPickOptions] schema/Commit]}
   [opts]
   (error/check-options! :cherry-pick! schema/CherryPickOptions opts)
   (apply git :cherry-pick! opts (args/cherry-pick opts))
@@ -607,7 +639,8 @@
 (defn abort-cherry-pick!
   "End a cherry-pick that is in progress, and go back to the state before it.
   Conflict resolutions are lost. Throws when there is none. Returns nil."
-  {:malli/schema [:=> [:cat schema/AbortCherryPickOptions] :nil]}
+  {:clj-git/effect :destructive
+   :malli/schema [:=> [:cat schema/AbortCherryPickOptions] :nil]}
   [opts]
   (error/check-options! :abort-cherry-pick! schema/AbortCherryPickOptions opts)
   (git :abort-cherry-pick! opts "cherry-pick" "--abort")
@@ -622,7 +655,8 @@
 
   Each has `:index`, `:oid`, `:subject` and `:date`. Git puts the branch in the
   subject, as in `\"On main: message\"`. All work trees share the stashes."
-  {:malli/schema [:=> [:cat schema/StashesOptions] schema/Stashes]}
+  {:clj-git/effect :read
+   :malli/schema [:=> [:cat schema/StashesOptions] schema/Stashes]}
   [opts]
   (error/check-options! :stashes schema/StashesOptions opts)
   (stashes* :stashes opts))
@@ -637,7 +671,8 @@
   - `:paths` only these files and directories
 
   Returns the stash as in `stashes`, or nil when there was nothing to save."
-  {:malli/schema [:=> [:cat schema/StashOptions] [:maybe schema/Stash]]}
+  {:clj-git/effect :write
+   :malli/schema [:=> [:cat schema/StashOptions] [:maybe schema/Stash]]}
   [opts]
   (error/check-options! :stash! schema/StashOptions opts)
   (let [result (apply git :stash! opts (args/stash opts))]
@@ -659,14 +694,16 @@
   Returns nil. Throws `:conflict`, with conflict markers in the work tree;
   `:would-overwrite`; or `:unknown-revision` when there is no such stash. When an
   untracked file is in the way, git can restore the other files first."
-  {:malli/schema [:=> [:cat schema/StashApplyOptions] :nil]}
+  {:clj-git/effect :write
+   :malli/schema [:=> [:cat schema/StashApplyOptions] :nil]}
   [opts]
   (use-stash! :stash-apply! "apply" opts))
 
 (defn stash-pop!
   "Apply a stash as `stash-apply!` does, and then remove it. Git keeps the stash
   after an error."
-  {:malli/schema [:=> [:cat schema/StashApplyOptions] :nil]}
+  {:clj-git/effect :write
+   :malli/schema [:=> [:cat schema/StashApplyOptions] :nil]}
   [opts]
   (use-stash! :stash-pop! "pop" opts))
 
@@ -676,7 +713,8 @@
   - `:index` number of the stash (required)
 
   Returns nil."
-  {:malli/schema [:=> [:cat schema/StashDropOptions] :nil]}
+  {:clj-git/effect :destructive
+   :malli/schema [:=> [:cat schema/StashDropOptions] :nil]}
   [{:keys [index] :as opts}]
   (error/check-options! :stash-drop! schema/StashDropOptions opts)
   (git :stash-drop! opts "stash" "drop" "--quiet" (str index))
@@ -697,7 +735,8 @@
   Relative paths start at `:cwd`. Submodules are not cloned. Returns the new
   repository as in `repository`. Git removes the directory after an error, but
   not after `:timeout`."
-  {:malli/schema [:=> [:cat schema/CloneOptions] schema/Repository]}
+  {:clj-git/effect :write
+   :malli/schema [:=> [:cat schema/CloneOptions] schema/Repository]}
   [{:keys [path cwd] :or {cwd "."} :as opts}]
   (error/check-options! :clone! schema/CloneOptions opts)
   ;; With an explicit directory, variables such as GIT_DIR do not apply.
@@ -747,7 +786,8 @@
   error data has the result for every ref. Also throws `:remote-not-found`,
   `:remote-unavailable`, `:access-denied`, or `:unknown-revision` when the remote
   does not have a ref."
-  {:malli/schema [:=> [:cat schema/FetchOptions] schema/Fetched]}
+  {:clj-git/effect :write
+   :malli/schema [:=> [:cat schema/FetchOptions] schema/Fetched]}
   [opts]
   (error/check-options! :fetch! schema/FetchOptions opts)
   (update-refs! :fetch! opts (args/fetch opts) parse/fetched (constantly :rejected)))
@@ -777,7 +817,9 @@
   then: `:updates` in the error data has the result for every ref, with
   `:reason`. After `:timeout` or `:remote-unavailable` the push can be complete.
   Use `fetch!` before another attempt."
-  {:malli/schema [:=> [:cat schema/PushOptions] schema/Pushed]}
+  {:clj-git/effect :write
+   :clj-git/destructive-options #{:force-with-lease}
+   :malli/schema [:=> [:cat schema/PushOptions] schema/Pushed]}
   [opts]
   (error/check-options! :push! schema/PushOptions opts)
   (update-refs! :push! opts (args/push opts) parse/pushed push-kind))
@@ -794,7 +836,8 @@
   `pull.rebase` says. Throws the errors of `fetch!` and `merge!`. The fetched
   commits stay after an error in the merge, and a conflict leaves the merge in
   progress."
-  {:malli/schema [:=> [:cat schema/PullOptions] schema/Merge]}
+  {:clj-git/effect :write
+   :malli/schema [:=> [:cat schema/PullOptions] schema/Merge]}
   [opts]
   (error/check-options! :pull! schema/PullOptions opts)
   (merge* :pull! opts (args/pull opts)))
@@ -812,7 +855,8 @@
   One of the last three is required. Returns the work tree as in `worktrees`.
   Throws `:already-exists` for the directory or the new branch, `:branch-in-use`
   when another work tree has the branch, or `:unknown-revision`."
-  {:malli/schema [:=> [:cat schema/AddWorktreeOptions] schema/Worktree]}
+  {:clj-git/effect :write
+   :malli/schema [:=> [:cat schema/AddWorktreeOptions] schema/Worktree]}
   [{:keys [path branch cwd] :or {cwd "."} :as opts}]
   (error/check-options! :add-worktree! schema/AddWorktreeOptions opts)
   (when-let [[path message] (args/add-worktree-problem opts)]
@@ -837,7 +881,8 @@
   `:would-overwrite` when there are changes or untracked files, `:locked` for a
   locked work tree, and `:path-not-found` when this is not a work tree of the
   repository. Nothing is removed in these cases. Returns nil."
-  {:malli/schema [:=> [:cat schema/RemoveWorktreeOptions] :nil]}
+  {:clj-git/effect :destructive
+   :malli/schema [:=> [:cat schema/RemoveWorktreeOptions] :nil]}
   [opts]
   (error/check-options! :remove-worktree! schema/RemoveWorktreeOptions opts)
   (apply git :remove-worktree! opts (args/remove-worktree opts))
