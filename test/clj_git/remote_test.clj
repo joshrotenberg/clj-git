@@ -91,11 +91,19 @@
         (is (= [{:ref "refs/remotes/origin/topic" :result :pruned
                  :old-oid (rev a "main") :new-oid nil}]
                (fetch! :remote "origin" :prune? true))))
+      (testing "a ref without a destination, such as the head of a pull request"
+        (repo/sh remote "update-ref" "refs/pull/1/head" old)
+        (dotimes [_ 2]
+          (is (= [{:ref "FETCH_HEAD" :result :created :old-oid nil :new-oid old}]
+                 (fetch! :remote "origin" :refspecs ["refs/pull/1/head"]))))
+        (is (= before (repo/sh b "for-each-ref" "refs/heads"))))
       (testing "a local branch is not replaced without a request"
         (repo/sh b "branch" "mine" "v1")
         (let [error (failure #(git/fetch! (opts b :remote remote :refspecs ["main:mine"])))]
           (is (= :rejected (:kind error)))
           (is (= [["refs/heads/mine" :rejected]] (map (juxt :ref :result) (:updates error)))))
+        (is (= (rev a "main") (rev b "mine")))
+        (is (= :invalid-options (kind :remote remote :refspecs ["+main:mine"])))
         (is (= (rev a "main") (rev b "mine"))))
       (is (= :unknown-revision (kind :remote "origin" :refspecs ["nope"])))
       (is (= :remote-not-found (kind :remote "nope")))

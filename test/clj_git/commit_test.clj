@@ -134,6 +134,32 @@
           (is (= "1" (repo/sh dir "rev-list" "--count" "HEAD")))))
       (testing "an empty commit needs an option"
         (is (= "empty" (:subject (commit! :allow-empty? true :message "empty")))))
+      (testing "only some paths"
+        (let [odd "sub/b ☃ *"]
+          (repo/write! dir odd "1\n")
+          (repo/write! dir "c" "1\n")
+          (repo/sh dir "add" "--" odd "c")
+          (repo/write! dir "a" "3\n")
+          (repo/write! dir "c" "2\n")
+          (let [result (commit! :message "paths" :paths [odd (str dir "/a")])]
+            (is (= "paths" (:subject result)))
+            (is (= ["a" odd] (str/split (repo/sh dir "diff-tree" "--no-commit-id"
+                                                 "--name-only" "-r" "-z" "HEAD")
+                                        #"\u0000"))
+                "only the paths are in the commit")
+            (is (= "3" (repo/sh dir "show" "HEAD:a")) "from the work tree, not the index")
+            (is (= #{"c"} (staged dir)) "other staged changes stay staged")
+            (is (= "1" (repo/sh dir "show" ":c"))))
+          (testing "a deletion"
+            (io/delete-file (io/file dir odd))
+            (commit! :message "delete" :paths [odd])
+            (is (= "" (repo/sh dir "ls-tree" "--name-only" "HEAD" "--" "sub"))))
+          (testing "a path that git does not know"
+            (repo/write! dir "untracked" "1\n")
+            (let [head (repo/sh dir "rev-parse" "HEAD")]
+              (is (= :path-not-found (kind :message "x" :paths ["untracked"])))
+              (is (= head (repo/sh dir "rev-parse" "HEAD")))))
+          (repo/sh dir "commit" "-q" "-m" "c")))
       (testing "user configuration does not change the message"
         (repo/sh dir "config" "commit.cleanup" "strip")
         (repo/sh dir "config" "i18n.commitEncoding" "ISO-8859-1")
@@ -181,5 +207,8 @@
       (is (str/includes? (slurp (io/file dir "a")) "<<<<<<<")))
     (repo/write! dir "a" "4\n")
     (git/stage! (opts dir :paths ["a"]))
+    (is (= :operation-in-progress
+           (:kind (failure #(git/commit! (opts dir :message "x" :paths ["a"]))))))
+    (is (.exists (io/file dir ".git/MERGE_HEAD")))
     (is (= 2 (count (:parents (git/commit! (opts dir :message "merge"))))))
     (is (not (.exists (io/file dir ".git/MERGE_HEAD"))))))

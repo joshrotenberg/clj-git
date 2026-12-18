@@ -169,17 +169,32 @@
 (defn commit
   "The message goes to standard input. The flags replace user configuration that
   would change or mislabel it."
-  [{:keys [message amend? allow-empty?]}]
+  [{:keys [message amend? allow-empty? paths]}]
   (cond-> ["-c" "i18n.commitEncoding=UTF-8" "commit" "--quiet"]
     amend? (conj "--amend")
     allow-empty? (conj "--allow-empty")
     message (conj "--cleanup=whitespace" "--file=-")
-    (not message) (conj "--no-edit")))
+    (not message) (conj "--no-edit")
+    paths (-> (conj "--only") (into (pathspecs paths)))))
 
 (defn create-branch [{:keys [name from track?] :or {from "HEAD"}}]
   (-> ["branch"]
       (cond-> (some? track?) (conj (if track? "--track" "--no-track")))
       (conj "--" name from)))
+
+(defn delete-branch
+  "`--end-of-options` makes git read the name as a name. The schema also rejects a
+  leading dash."
+  [{:keys [name force?]}]
+  ["branch" (if force? "-D" "-d") "--end-of-options" name])
+
+(defn count-commits [{:keys [rev]}]
+  ["rev-list" "--count" rev "--"])
+
+(defn ahead-behind
+  "The left side of `A...B` is the branch, the right side is the base."
+  [{:keys [rev base]}]
+  ["rev-list" "--left-right" "--count" (str rev "..." base) "--"])
 
 (defn switch-problem
   "Why the options do not name one target, as [path message], or nil."

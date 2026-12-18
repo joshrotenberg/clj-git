@@ -67,6 +67,12 @@ Paths are relative to the top of the work tree, in results and in options.
 
 (git/current-branch {:cwd "/work/app"})
 ;; => {:name "main" :oid "9fceb02..." :detached? false :unborn? false}
+
+(git/count-commits {:cwd "/work/app" :rev "main..topic"})
+;; => 3
+
+(git/ahead-behind {:cwd "/work/app" :rev "topic" :base "origin/main"})
+;; => {:ahead 3 :behind 1}
 ```
 
 Four operations compare states. They take the same options:
@@ -158,12 +164,13 @@ Functions that change a repository end in `!`.
 ;; => {:oid "9fceb02..." :subject "Add a readme" :parents [] ...}
 ```
 
-`commit!` takes only what is staged. Without staged changes it throws
-`:nothing-to-commit`.
+`commit!` takes only what is staged, or with `:paths` only those paths as they
+are in the work tree. Without changes it throws `:nothing-to-commit`.
 
 ```clojure
 (git/create-branch! {:cwd "/work/app" :name "feat/x" :from "main"})
 (git/switch! {:cwd "/work/app" :branch "feat/x"})
+(git/delete-branch! {:cwd "/work/app" :name "old"})
 (git/create-tag! {:cwd "/work/app" :name "v1.0" :message "Release 1.0"})
 
 (git/merge! {:cwd "/work/app" :rev "feat/x" :fast-forward :never})
@@ -263,15 +270,26 @@ When git ran, the data also has `:args`, `:exit`, `:out` and `:err`.
 
 `clj-git.schema` holds Malli schemas as plain data. Public functions refer to
 them in `:malli/schema` metadata. The library does not depend on Malli.
+`:clj-git/effect` metadata says what a function does: `:read`, `:write`,
+`:destructive`, `:unknown` for `exec`, which runs any git command, or `:none`.
+A destructive function can discard work that git cannot easily give back, such
+as changes that were not committed, a stash or ignored files. A `:write`
+function lists the options that make a call destructive in
+`:clj-git/destructive-options`.
 This is enough to list the operations with their options, without a registry:
 
 ```clojure
 (for [[sym v] (ns-publics 'clj-git.core)]
   {:name sym
-   :changes-something? (clojure.string/ends-with? (name sym) "!")
+   :effect (:clj-git/effect (meta v))
+   :destructive-options (:clj-git/destructive-options (meta v))
    :doc (:doc (meta v))
    :contract (:malli/schema (meta v))})
 ```
+
+Decide from `:effect`, not from the name. The common options `:program`, `:env`
+and `:cwd` choose what runs on your machine, so a program that takes options
+from someone else should not pass these on.
 
 ## Known limits
 
